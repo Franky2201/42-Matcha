@@ -10,6 +10,7 @@ from app.core.oauth import init_oauth
 from app.features.auth.resolver import AuthMutation
 from app.features.auth.rest import auth_bp
 from app.features.explore.resolver import ExploreQuery
+from app.features.social.resolver import SocialMutation, SocialQuery
 from app.features.users.resolver import UserMutation, UserQuery
 
 origins = [
@@ -19,14 +20,14 @@ origins = [
 
 
 @strawberry.type
-class Query(UserQuery, ExploreQuery):
+class Query(UserQuery, ExploreQuery, SocialQuery):
     @strawberry.field
     def ping(self) -> str:
         return "pong"
 
 
 @strawberry.type
-class Mutation(AuthMutation, UserMutation):
+class Mutation(AuthMutation, UserMutation, SocialMutation):
     pass
 
 
