@@ -16,6 +16,10 @@ CREATE TABLE IF NOT EXISTS users (
     fame_rating DECIMAL(5,2) DEFAULT 0.00,
     latitude DOUBLE PRECISION,
     longitude DOUBLE PRECISION,
+    city VARCHAR(120),
+    gdpr_consent BOOLEAN DEFAULT FALSE,
+    gdpr_consent_at TIMESTAMP WITH TIME ZONE,
+    location_consent BOOLEAN DEFAULT FALSE,
     last_connection TIMESTAMP WITH TIME ZONE,
     is_online BOOLEAN DEFAULT FALSE,
     oauth_42_id VARCHAR(255) UNIQUE,
@@ -24,6 +28,39 @@ CREATE TABLE IF NOT EXISTS users (
     photos TEXT[] DEFAULT '{}',
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS profile_views (
+    id SERIAL PRIMARY KEY,
+    viewer_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    viewed_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (viewer_id, viewed_id)
+);
+
+CREATE TABLE IF NOT EXISTS profile_likes (
+    id SERIAL PRIMARY KEY,
+    liker_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    liked_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (liker_id, liked_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_blocks (
+    id SERIAL PRIMARY KEY,
+    blocker_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    blocked_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (blocker_id, blocked_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_reports (
+    id SERIAL PRIMARY KEY,
+    reporter_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reported_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reason TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (reporter_id, reported_id)
 );
 
 INSERT INTO users (email, username, lastname, firstname, password_hash, age)
