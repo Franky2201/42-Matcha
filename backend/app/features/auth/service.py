@@ -7,6 +7,7 @@ from psycopg2.extras import RealDictCursor
 from app.core.security import create_access_token, verify_password
 from app.features.auth.repository import get_user_password_hash
 from app.features.auth.schemas import AuthPayload
+from app.features.users.repository import set_user_online_status
 
 
 def authenticate_user(pool, username: str, password: str) -> tuple[any, str | None]:
@@ -15,6 +16,7 @@ def authenticate_user(pool, username: str, password: str) -> tuple[any, str | No
     if not user or not verify_password(password, user["password_hash"]):
         return AuthPayload(token=None, message="Identifiants invalides"), None
 
+    set_user_online_status(pool, user["id"], True)
     token = create_access_token(subject=user["id"])
     return AuthPayload(token=None, message="Connexion réussie"), token
 

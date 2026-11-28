@@ -80,6 +80,43 @@ def get_user_by_id(pool, user_id: int) -> dict | None:
         pool.putconn(conn)
 
 
+def set_user_online_status(pool, user_id: int, is_online: bool) -> None:
+    query = """
+        UPDATE users
+        SET is_online = %s,
+            last_connection = NOW()
+        WHERE id = %s;
+    """
+    conn = pool.getconn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(query, (is_online, user_id))
+            conn.commit()
+    finally:
+        pool.putconn(conn)
+
+
+def touch_user_activity(pool, user_id: int) -> None:
+    query = """
+        UPDATE users
+        SET is_online = TRUE,
+            last_connection = NOW()
+        WHERE id = %s
+          AND (
+              is_online IS DISTINCT FROM TRUE
+              OR last_connection IS NULL
+              OR last_connection < NOW() - INTERVAL '60 seconds'
+          );
+    """
+    conn = pool.getconn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(query, (user_id,))
+            conn.commit()
+    finally:
+        pool.putconn(conn)
+
+
 def verify_user_in_db(pool, email: str) -> bool:
     query = "UPDATE users SET is_verified = TRUE WHERE email = %s RETURNING id;"
     conn = pool.getconn()

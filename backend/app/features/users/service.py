@@ -20,6 +20,7 @@ from app.features.users.repository import (
     clear_user_location_in_db,
     create_user_in_db,
     get_user_by_id,
+    touch_user_activity,
     update_gdpr_consent_in_db,
     update_user_location_in_db,
     update_user_password,
@@ -93,6 +94,7 @@ def get_me(pool, request: Request) -> User | None:
     if not user_record:
         return None
 
+    touch_user_activity(pool, user_id)
     return _build_user(user_record)
 
 

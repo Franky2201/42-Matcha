@@ -6,7 +6,7 @@ from app.features.explore.service import (
     get_explore_profiles,
     get_explore_profiles_count,
 )
-from app.features.users.repository import get_user_by_id
+from app.features.users.repository import get_user_by_id, touch_user_activity
 
 
 def get_authenticated_user(info: strawberry.Info) -> dict:
@@ -19,6 +19,7 @@ def get_authenticated_user(info: strawberry.Info) -> dict:
     if not user:
         raise Exception("Utilisateur introuvable")
 
+    touch_user_activity(info.context.db_pool, user_id)
     return user
 
 
