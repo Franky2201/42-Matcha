@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import type { GridProfile } from '../../types/ui';
 
 interface ProfileGridProps {
@@ -26,7 +27,8 @@ export function ProfileGrid({
 			) : (
 				<div className="grid w-full grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
 					{profiles.map((profile) => (
-						<div
+						<Link
+							to={`/profile/${profile.id}`}
 							key={profile.id}
 							className="group relative aspect-[3/4] w-full cursor-pointer overflow-hidden rounded-2xl border border-white/40 shadow-lg transition-all hover:-translate-y-1 hover:shadow-xl"
 						>
@@ -101,7 +103,7 @@ export function ProfileGrid({
 									)}
 								</div>
 							</div>
-						</div>
+						</Link>
 					))}
 				</div>
 			)}
