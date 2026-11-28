@@ -30,7 +30,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
 		username: data.me.username,
 		email: data.me.email,
 		rating: data.me.fameRating || 0,
-		avatarUrl: getImageUrl(data.me.photos[0]),
+		avatarUrl: getImageUrl(data.me.photos?.[0], `${data.me.firstname}+${data.me.lastname}`),
 		firstname: data.me.firstname,
 		lastname: data.me.lastname,
 		age: data.me.age,
@@ -41,6 +41,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
 		photos: data.me.photos || [],
 		latitude: data.me.latitude,
 		longitude: data.me.longitude,
+		city: data.me.city,
+		gdprConsent: Boolean(data.me.gdprConsent),
+		locationConsent: Boolean(data.me.locationConsent),
 	} : null;
 
 	if (loading && isAuthenticated) {
