@@ -59,7 +59,26 @@ class ChatMessageNode:
     senderId: str
     receiverId: str
     content: str
+    isRead: bool
     createdAt: datetime
+
+
+@strawberry.type
+class ConversationNode:
+    userId: str
+    username: str
+    firstname: str
+    lastname: str
+    age: int
+    fameRating: float
+    city: str | None
+    isOnline: bool
+    lastConnection: datetime | None
+    avatarPath: str | None
+    lastMessage: str | None
+    lastMessageSenderId: str | None
+    lastMessageAt: datetime | None
+    unreadCount: int
 
 
 @strawberry.type
@@ -72,3 +91,10 @@ class NotificationNode:
     message: str
     isRead: bool
     createdAt: datetime
+
+
+@strawberry.type
+class RealtimeSummary:
+    unreadNotificationsCount: int
+    unreadMessagesCount: int
+    recentNotifications: list[NotificationNode]

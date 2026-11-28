@@ -5,15 +5,20 @@ from app.features.social.repository import (
     get_blocked_users,
     get_chat_messages,
     get_connections,
+    get_conversations,
     get_given_likes,
     get_notifications,
     get_public_user_profile_record,
     get_received_likes,
     get_relationship_flags,
+    get_unread_messages_count,
+    get_unread_notifications_count,
     get_visit_history,
     get_visitors,
     insert_chat_message,
+    mark_messages_read_in_db,
     mark_notifications_read_in_db,
+    mark_single_notification_read_in_db,
     remove_block_in_db,
     remove_like_in_db,
     upsert_profile_view,
@@ -21,9 +26,11 @@ from app.features.social.repository import (
 )
 from app.features.social.schemas import (
     ChatMessageNode,
+    ConversationNode,
     NotificationNode,
     ProfileSummaryNode,
     PublicUserProfile,
+    RealtimeSummary,
     SocialActionPayload,
 )
 from app.features.users.popularity import recalculate_fame_rating
@@ -311,10 +318,43 @@ def list_chat_messages(
             senderId=str(r["sender_id"]),
             receiverId=str(r["receiver_id"]),
             content=r["content"],
+            isRead=bool(r.get("is_read", False)),
             createdAt=r["created_at"],
         )
         for r in rows
     ]
+
+
+def list_conversations(pool, user_id: int) -> list[ConversationNode]:
+    rows = get_conversations(pool, user_id)
+    return [
+        ConversationNode(
+            userId=str(r["user_id"]),
+            username=r["username"],
+            firstname=r["firstname"],
+            lastname=r["lastname"],
+            age=int(r.get("age") or 18),
+            fameRating=float(r.get("fame_rating") or 0.0),
+            city=r.get("city"),
+            isOnline=bool(r.get("is_online")),
+            lastConnection=r.get("last_connection"),
+            avatarPath=r.get("avatar_path"),
+            lastMessage=r.get("last_message"),
+            lastMessageSenderId=(
+                str(r["last_message_sender_id"])
+                if r.get("last_message_sender_id") is not None
+                else None
+            ),
+            lastMessageAt=r.get("last_message_at"),
+            unreadCount=int(r.get("unread_count") or 0),
+        )
+        for r in rows
+    ]
+
+
+def perform_mark_messages_read(pool, current_user_id: int, sender_id: int) -> bool:
+    mark_messages_read_in_db(pool, current_user_id, sender_id)
+    return True
 
 
 def perform_send_message(
@@ -348,6 +388,7 @@ def perform_send_message(
         senderId=str(row["sender_id"]),
         receiverId=str(row["receiver_id"]),
         content=row["content"],
+        isRead=bool(row.get("is_read", False)),
         createdAt=row["created_at"],
     )
 
@@ -369,6 +410,19 @@ def list_notifications(pool, user_id: int, limit: int = 20) -> list[Notification
     ]
 
 
+def get_realtime_summary(pool, user_id: int) -> RealtimeSummary:
+    return RealtimeSummary(
+        unreadNotificationsCount=get_unread_notifications_count(pool, user_id),
+        unreadMessagesCount=get_unread_messages_count(pool, user_id),
+        recentNotifications=list_notifications(pool, user_id, limit=20),
+    )
+
+
 def perform_mark_notifications_read(pool, user_id: int) -> bool:
     mark_notifications_read_in_db(pool, user_id)
+    return True
+
+
+def perform_mark_notification_read(pool, user_id: int, notification_id: int) -> bool:
+    mark_single_notification_read_in_db(pool, user_id, notification_id)
     return True
