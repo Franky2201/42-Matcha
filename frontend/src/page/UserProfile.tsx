@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@apollo/client/react';
 import { useAuth } from '../hooks/useAuth';
 import { useUser } from '../context/UserContext';
+import { useRealtime } from '../context/RealtimeContext';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { getImageUrl } from '../utils/getImage';
@@ -10,6 +11,7 @@ import {
 	BLOCK_USER_MUTATION,
 	CHAT_MESSAGES_QUERY,
 	LIKE_USER_MUTATION,
+	MARK_MESSAGES_READ_MUTATION,
 	REPORT_USER_MUTATION,
 	SEND_MESSAGE_MUTATION,
 	UNBLOCK_USER_MUTATION,
@@ -43,6 +45,7 @@ export default function UserProfilePage() {
 	const { id } = useParams<{ id: string }>();
 	const { isAuthenticated } = useAuth();
 	const { user } = useUser();
+	const { refreshRealtime } = useRealtime();
 
 	const [selectedPhotoIdx, setSelectedPhotoIdx] = useState(0);
 	const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -64,8 +67,22 @@ export default function UserProfilePage() {
 	} = useQuery(CHAT_MESSAGES_QUERY, {
 		variables: { userId: id || '' },
 		skip: !isAuthenticated || !id || !profile?.canChat,
-		pollInterval: profile?.canChat ? 5000 : 0,
+		pollInterval: profile?.canChat ? 2500 : 0,
+		fetchPolicy: 'network-only',
 	});
+
+	const [markMessagesRead] = useMutation(MARK_MESSAGES_READ_MUTATION);
+
+	const hasUnreadChat = (chatData?.chatMessages || []).some(
+		(m) => m.senderId === id && !m.isRead
+	);
+
+	useEffect(() => {
+		if (!id || !profile?.canChat || !hasUnreadChat) return;
+		void markMessagesRead({ variables: { userId: id } }).then(() => {
+			void refreshRealtime();
+		});
+	}, [id, profile?.canChat, hasUnreadChat, markMessagesRead, refreshRealtime]);
 
 	const [likeUser, { loading: liking }] = useMutation(LIKE_USER_MUTATION);
 	const [unlikeUser, { loading: unliking }] = useMutation(UNLIKE_USER_MUTATION);
@@ -485,15 +502,25 @@ export default function UserProfilePage() {
 								<section className="rounded-3xl border border-white/50 bg-white/70 p-6 shadow-xl backdrop-blur-2xl">
 									<div className="flex items-center justify-between border-b border-neutral-200/70 pb-3">
 										<h2 className="text-lg font-bold text-neutral-900">Discussion</h2>
-										<span
-											className={`rounded-full px-3 py-0.5 text-xs font-bold ${
-												profile.canChat
-													? 'bg-emerald-100 text-emerald-700'
-													: 'bg-neutral-200 text-neutral-600'
-											}`}
-										>
-											{profile.canChat ? 'Activée' : 'Désactivée'}
-										</span>
+										<div className="flex items-center gap-2">
+											{profile.canChat && (
+												<Link
+													to={`/chat/${profile.id}`}
+													className="rounded-full bg-primary/10 px-3 py-0.5 text-xs font-bold text-primary hover:bg-primary/20"
+												>
+													Ouvrir dans le Chat
+												</Link>
+											)}
+											<span
+												className={`rounded-full px-3 py-0.5 text-xs font-bold ${
+													profile.canChat
+														? 'bg-emerald-100 text-emerald-700'
+														: 'bg-neutral-200 text-neutral-600'
+												}`}
+											>
+												{profile.canChat ? 'Activée' : 'Désactivée'}
+											</span>
+										</div>
 									</div>
 
 									{profile.canChat ? (
