@@ -432,7 +432,8 @@ def get_chat_messages(
     pool, user_id: int, target_id: int, limit: int = 100
 ) -> list[dict]:
     query = """
-        SELECT id, sender_id, receiver_id, content, created_at
+        SELECT id, sender_id, receiver_id, content,
+               COALESCE(is_read, FALSE) AS is_read, created_at
         FROM messages
         WHERE (sender_id = %s AND receiver_id = %s)
            OR (sender_id = %s AND receiver_id = %s)
@@ -446,9 +447,9 @@ def get_chat_messages(
 
 def insert_chat_message(pool, sender_id: int, receiver_id: int, content: str) -> dict:
     query = """
-        INSERT INTO messages (sender_id, receiver_id, content)
-        VALUES (%s, %s, %s)
-        RETURNING id, sender_id, receiver_id, content, created_at;
+        INSERT INTO messages (sender_id, receiver_id, content, is_read)
+        VALUES (%s, %s, %s, FALSE)
+        RETURNING id, sender_id, receiver_id, content, is_read, created_at;
     """
     conn = pool.getconn()
     try:
@@ -457,6 +458,141 @@ def insert_chat_message(pool, sender_id: int, receiver_id: int, content: str) ->
             row = cur.fetchone()
             conn.commit()
             return dict(row)
+    finally:
+        pool.putconn(conn)
+
+
+def mark_messages_read_in_db(pool, user_id: int, sender_id: int) -> None:
+    conn = pool.getconn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE messages
+                SET is_read = TRUE
+                WHERE receiver_id = %s AND sender_id = %s AND is_read = FALSE;
+                """,
+                (user_id, sender_id),
+            )
+            conn.commit()
+    finally:
+        pool.putconn(conn)
+
+
+def get_conversations(pool, user_id: int) -> list[dict]:
+    query = f"""
+        SELECT
+            u.id AS user_id,
+            u.username,
+            u.firstname,
+            u.lastname,
+            COALESCE(u.age, 18) AS age,
+            COALESCE(u.fame_rating, 0.0)::float AS fame_rating,
+            u.city,
+            {ONLINE_SQL} AS is_online,
+            u.last_connection,
+            u.photos[1] AS avatar_path,
+            lm.content AS last_message,
+            lm.sender_id AS last_message_sender_id,
+            lm.created_at AS last_message_at,
+            (
+                SELECT COUNT(*)::int
+                FROM messages m
+                WHERE m.sender_id = u.id
+                  AND m.receiver_id = %s
+                  AND COALESCE(m.is_read, FALSE) = FALSE
+            ) AS unread_count
+        FROM profile_likes pl1
+        JOIN profile_likes pl2
+          ON pl1.liker_id = pl2.liked_id
+         AND pl1.liked_id = pl2.liker_id
+        JOIN users u ON u.id = pl1.liked_id
+        LEFT JOIN LATERAL (
+            SELECT m.content, m.sender_id, m.created_at
+            FROM messages m
+            WHERE (m.sender_id = %s AND m.receiver_id = u.id)
+               OR (m.sender_id = u.id AND m.receiver_id = %s)
+            ORDER BY m.created_at DESC
+            LIMIT 1
+        ) lm ON TRUE
+        WHERE pl1.liker_id = %s
+          AND {NOT_BLOCKED_SQL}
+        ORDER BY COALESCE(
+            lm.created_at,
+            GREATEST(pl1.created_at, pl2.created_at)
+        ) DESC;
+    """
+    return _fetch_summary_list(
+        pool, query, (user_id, user_id, user_id, user_id, user_id, user_id)
+    )
+
+
+def get_unread_messages_count(pool, user_id: int) -> int:
+    query = """
+        SELECT COUNT(*)::int AS total
+        FROM messages m
+        WHERE m.receiver_id = %s
+          AND COALESCE(m.is_read, FALSE) = FALSE
+          AND EXISTS (
+              SELECT 1 FROM profile_likes pl1
+              JOIN profile_likes pl2
+                ON pl1.liker_id = pl2.liked_id
+               AND pl1.liked_id = pl2.liker_id
+              WHERE pl1.liker_id = %s AND pl1.liked_id = m.sender_id
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM user_blocks ub
+              WHERE (ub.blocker_id = %s AND ub.blocked_id = m.sender_id)
+                 OR (ub.blocker_id = m.sender_id AND ub.blocked_id = %s)
+          );
+    """
+    conn = pool.getconn()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(query, (user_id, user_id, user_id, user_id))
+            row = cur.fetchone()
+            return int(row["total"]) if row else 0
+    finally:
+        pool.putconn(conn)
+
+
+def get_unread_notifications_count(pool, user_id: int) -> int:
+    query = """
+        SELECT COUNT(*)::int AS total
+        FROM notifications n
+        WHERE n.user_id = %s
+          AND COALESCE(n.is_read, FALSE) = FALSE
+          AND NOT EXISTS (
+              SELECT 1 FROM user_blocks ub
+              WHERE (ub.blocker_id = %s AND ub.blocked_id = n.actor_id)
+                 OR (ub.blocker_id = n.actor_id AND ub.blocked_id = %s)
+          );
+    """
+    conn = pool.getconn()
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(query, (user_id, user_id, user_id))
+            row = cur.fetchone()
+            return int(row["total"]) if row else 0
+    finally:
+        pool.putconn(conn)
+
+
+def mark_single_notification_read_in_db(
+    pool, user_id: int, notification_id: int
+) -> None:
+    conn = pool.getconn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE notifications
+                SET is_read = TRUE
+                WHERE id = %s AND user_id = %s;
+                """,
+                (notification_id, user_id),
+            )
+            conn.commit()
     finally:
         pool.putconn(conn)
 

@@ -3,16 +3,20 @@ import strawberry
 from app.core.security import get_current_user_id
 from app.features.social.schemas import (
     ChatMessageNode,
+    ConversationNode,
     NotificationNode,
     ProfileSummaryNode,
     PublicUserProfile,
+    RealtimeSummary,
     SocialActionPayload,
 )
 from app.features.social.service import (
     fetch_user_profile,
+    get_realtime_summary,
     list_blocked_users,
     list_chat_messages,
     list_connections,
+    list_conversations,
     list_given_likes,
     list_notifications,
     list_received_likes,
@@ -20,6 +24,8 @@ from app.features.social.service import (
     list_visitors,
     perform_block_user,
     perform_like_user,
+    perform_mark_messages_read,
+    perform_mark_notification_read,
     perform_mark_notifications_read,
     perform_report_user,
     perform_send_message,
@@ -118,6 +124,16 @@ class SocialQuery:
         user = _require_auth_user(info)
         return list_notifications(info.context.db_pool, user["id"], limit)
 
+    @strawberry.field
+    def myConversations(self, info: strawberry.Info) -> list[ConversationNode]:
+        user = _require_auth_user(info)
+        return list_conversations(info.context.db_pool, user["id"])
+
+    @strawberry.field
+    def realtimeStatus(self, info: strawberry.Info) -> RealtimeSummary:
+        user = _require_auth_user(info)
+        return get_realtime_summary(info.context.db_pool, user["id"])
+
 
 @strawberry.type
 class SocialMutation:
@@ -168,3 +184,17 @@ class SocialMutation:
     def markNotificationsRead(self, info: strawberry.Info) -> bool:
         user = _require_auth_user(info)
         return perform_mark_notifications_read(info.context.db_pool, user["id"])
+
+    @strawberry.mutation
+    def markNotificationRead(self, info: strawberry.Info, notificationId: str) -> bool:
+        user = _require_auth_user(info)
+        return perform_mark_notification_read(
+            info.context.db_pool, user["id"], _parse_target_id(notificationId)
+        )
+
+    @strawberry.mutation
+    def markMessagesRead(self, info: strawberry.Info, userId: str) -> bool:
+        user = _require_auth_user(info)
+        return perform_mark_messages_read(
+            info.context.db_pool, user["id"], _parse_target_id(userId)
+        )

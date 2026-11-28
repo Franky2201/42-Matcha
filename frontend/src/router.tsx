@@ -8,6 +8,7 @@ import VerifyEmail from "./page/VerifyEmail";
 import ResetPassword from "./page/ResetPassword";
 import Profile from "./page/Profile";
 import UserProfile from "./page/UserProfile";
+import Chat from "./page/Chat";
 import OAuthCallback from "./page/OAuthCallback";
 
 export const router = createBrowserRouter([
@@ -50,6 +51,14 @@ export const router = createBrowserRouter([
             {
                 path: "profile/:id",
                 element: <UserProfile />
+            },
+            {
+                path: "chat",
+                element: <Chat />
+            },
+            {
+                path: "chat/:id",
+                element: <Chat />
             }
         ],
     },
