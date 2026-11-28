@@ -105,9 +105,7 @@ class SocialQuery:
         return list_blocked_users(info.context.db_pool, user["id"])
 
     @strawberry.field
-    def chatMessages(
-        self, info: strawberry.Info, userId: str
-    ) -> list[ChatMessageNode]:
+    def chatMessages(self, info: strawberry.Info, userId: str) -> list[ChatMessageNode]:
         user = _require_auth_user(info)
         return list_chat_messages(
             info.context.db_pool, user["id"], _parse_target_id(userId)
@@ -126,23 +124,17 @@ class SocialMutation:
     @strawberry.mutation
     def likeUser(self, info: strawberry.Info, userId: str) -> SocialActionPayload:
         user = _require_auth_user(info)
-        return perform_like_user(
-            info.context.db_pool, user, _parse_target_id(userId)
-        )
+        return perform_like_user(info.context.db_pool, user, _parse_target_id(userId))
 
     @strawberry.mutation
     def unlikeUser(self, info: strawberry.Info, userId: str) -> SocialActionPayload:
         user = _require_auth_user(info)
-        return perform_unlike_user(
-            info.context.db_pool, user, _parse_target_id(userId)
-        )
+        return perform_unlike_user(info.context.db_pool, user, _parse_target_id(userId))
 
     @strawberry.mutation
     def blockUser(self, info: strawberry.Info, userId: str) -> SocialActionPayload:
         user = _require_auth_user(info)
-        return perform_block_user(
-            info.context.db_pool, user, _parse_target_id(userId)
-        )
+        return perform_block_user(info.context.db_pool, user, _parse_target_id(userId))
 
     @strawberry.mutation
     def unblockUser(self, info: strawberry.Info, userId: str) -> SocialActionPayload:

@@ -99,11 +99,7 @@ def fetch_user_profile(
         flags.get("has_blocked_me")
     )
 
-    if (
-        record_visit
-        and current_user["id"] != target_user_id
-        and not is_blocked
-    ):
+    if record_visit and current_user["id"] != target_user_id and not is_blocked:
         should_notify = upsert_profile_view(pool, current_user["id"], target_user_id)
         if should_notify:
             actor_name = (
@@ -157,8 +153,7 @@ def perform_like_user(
     recalculate_fame_rating(pool, current_user["id"])
 
     actor_name = (
-        f"{current_user.get('firstname', '')} "
-        f"{current_user.get('lastname', '')}"
+        f"{current_user.get('firstname', '')} {current_user.get('lastname', '')}"
     ).strip()
 
     if flags.get("liked_me"):
@@ -196,8 +191,7 @@ def perform_unlike_user(
 
     if was_connected:
         actor_name = (
-            f"{current_user.get('firstname', '')} "
-            f"{current_user.get('lastname', '')}"
+            f"{current_user.get('firstname', '')} {current_user.get('lastname', '')}"
         ).strip()
         create_notification_if_allowed(
             pool,
@@ -336,14 +330,11 @@ def perform_send_message(
     if flags.get("is_blocked_by_me") or flags.get("has_blocked_me"):
         raise Exception("Impossible d'envoyer un message : utilisateur bloqué.")
     if not (flags.get("i_liked") and flags.get("liked_me")):
-        raise Exception(
-            "Vous devez être connectés (like mutuel) pour discuter."
-        )
+        raise Exception("Vous devez être connectés (like mutuel) pour discuter.")
 
     row = insert_chat_message(pool, current_user["id"], target_user_id, clean_content)
     actor_name = (
-        f"{current_user.get('firstname', '')} "
-        f"{current_user.get('lastname', '')}"
+        f"{current_user.get('firstname', '')} {current_user.get('lastname', '')}"
     ).strip()
     create_notification_if_allowed(
         pool,

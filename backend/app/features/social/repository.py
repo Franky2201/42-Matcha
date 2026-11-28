@@ -22,9 +22,7 @@ def _normalize_tags(tags: list[str] | None) -> list[str]:
     return [t.strip().lower() for t in tags if t and t.strip()]
 
 
-def get_relationship_flags(
-    pool, current_user_id: int, target_user_id: int
-) -> dict:
+def get_relationship_flags(pool, current_user_id: int, target_user_id: int) -> dict:
     query = """
         SELECT
             EXISTS(
@@ -446,9 +444,7 @@ def get_chat_messages(
     )
 
 
-def insert_chat_message(
-    pool, sender_id: int, receiver_id: int, content: str
-) -> dict:
+def insert_chat_message(pool, sender_id: int, receiver_id: int, content: str) -> dict:
     query = """
         INSERT INTO messages (sender_id, receiver_id, content)
         VALUES (%s, %s, %s)
