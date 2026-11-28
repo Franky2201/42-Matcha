@@ -5,7 +5,7 @@ from flask import Flask, Request, Response, jsonify, send_from_directory
 from flask_cors import CORS
 from strawberry.flask.views import GraphQLView
 
-from app.core.database import GraphQLContext, get_db_pool
+from app.core.database import GraphQLContext, ensure_schema, get_db_pool
 from app.core.oauth import init_oauth
 from app.features.auth.resolver import AuthMutation
 from app.features.auth.rest import auth_bp
@@ -51,6 +51,7 @@ CORS(
 
 try:
     pool = get_db_pool()
+    ensure_schema(pool)
     app.config["DB_POOL"] = pool
 except RuntimeError as e:
     print(f"⚠️ Avertissement : Base de données non connectée ({e}).")
