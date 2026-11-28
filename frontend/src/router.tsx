@@ -7,6 +7,7 @@ import ForgotPassword from "./page/ForgotPassword";
 import VerifyEmail from "./page/VerifyEmail";
 import ResetPassword from "./page/ResetPassword";
 import Profile from "./page/Profile";
+import UserProfile from "./page/UserProfile";
 import OAuthCallback from "./page/OAuthCallback";
 
 export const router = createBrowserRouter([
@@ -45,6 +46,10 @@ export const router = createBrowserRouter([
             {
                 path: "profile",
                 element: <Profile />
+            },
+            {
+                path: "profile/:id",
+                element: <UserProfile />
             }
         ],
     },

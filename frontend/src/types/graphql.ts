@@ -20,6 +20,15 @@ export type AuthPayload = {
   token?: Maybe<Scalars['String']['output']>;
 };
 
+export type ChatMessageNode = {
+  __typename?: 'ChatMessageNode';
+  content: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['String']['output'];
+  receiverId: Scalars['String']['output'];
+  senderId: Scalars['String']['output'];
+};
+
 export type ExploreProfileNode = {
   __typename?: 'ExploreProfileNode';
   age: Scalars['Int']['output'];
@@ -37,16 +46,33 @@ export type ExploreProfileNode = {
 
 export type Mutation = {
   __typename?: 'Mutation';
+  blockUser: SocialActionPayload;
   clearLocation: User;
+  likeUser: SocialActionPayload;
   login: AuthPayload;
   logout: Scalars['String']['output'];
+  markNotificationsRead: Scalars['Boolean']['output'];
   register: UserPayload;
+  reportUser: SocialActionPayload;
   requestPasswordReset: Scalars['String']['output'];
   resetPassword: Scalars['String']['output'];
+  sendMessage: ChatMessageNode;
+  unblockUser: SocialActionPayload;
+  unlikeUser: SocialActionPayload;
   updateGdprConsent: User;
   updateLocation: User;
   updateProfile: UserPayload;
   verifyEmail: Scalars['String']['output'];
+};
+
+
+export type MutationBlockUserArgs = {
+  userId: Scalars['String']['input'];
+};
+
+
+export type MutationLikeUserArgs = {
+  userId: Scalars['String']['input'];
 };
 
 
@@ -66,6 +92,12 @@ export type MutationRegisterArgs = {
 };
 
 
+export type MutationReportUserArgs = {
+  reason?: InputMaybe<Scalars['String']['input']>;
+  userId: Scalars['String']['input'];
+};
+
+
 export type MutationRequestPasswordResetArgs = {
   email: Scalars['String']['input'];
 };
@@ -74,6 +106,22 @@ export type MutationRequestPasswordResetArgs = {
 export type MutationResetPasswordArgs = {
   newPassword: Scalars['String']['input'];
   token: Scalars['String']['input'];
+};
+
+
+export type MutationSendMessageArgs = {
+  content: Scalars['String']['input'];
+  userId: Scalars['String']['input'];
+};
+
+
+export type MutationUnblockUserArgs = {
+  userId: Scalars['String']['input'];
+};
+
+
+export type MutationUnlikeUserArgs = {
+  userId: Scalars['String']['input'];
 };
 
 
@@ -108,12 +156,81 @@ export type MutationVerifyEmailArgs = {
   token: Scalars['String']['input'];
 };
 
+export type NotificationNode = {
+  __typename?: 'NotificationNode';
+  actorAvatar?: Maybe<Scalars['String']['output']>;
+  actorId: Scalars['String']['output'];
+  actorName: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['String']['output'];
+  isRead: Scalars['Boolean']['output'];
+  message: Scalars['String']['output'];
+  type: Scalars['String']['output'];
+};
+
+export type ProfileSummaryNode = {
+  __typename?: 'ProfileSummaryNode';
+  age: Scalars['Int']['output'];
+  avatarPath?: Maybe<Scalars['String']['output']>;
+  city?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['DateTime']['output'];
+  fameRating: Scalars['Float']['output'];
+  firstname: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  isOnline: Scalars['Boolean']['output'];
+  lastConnection?: Maybe<Scalars['DateTime']['output']>;
+  lastname: Scalars['String']['output'];
+  username: Scalars['String']['output'];
+};
+
+export type PublicUserProfile = {
+  __typename?: 'PublicUserProfile';
+  age: Scalars['Int']['output'];
+  biography?: Maybe<Scalars['String']['output']>;
+  canChat: Scalars['Boolean']['output'];
+  canLike: Scalars['Boolean']['output'];
+  city?: Maybe<Scalars['String']['output']>;
+  commonTagsCount: Scalars['Int']['output'];
+  distanceKm?: Maybe<Scalars['Int']['output']>;
+  fameRating: Scalars['Float']['output'];
+  firstname: Scalars['String']['output'];
+  gender?: Maybe<Scalars['String']['output']>;
+  hasBlockedMe: Scalars['Boolean']['output'];
+  iLiked: Scalars['Boolean']['output'];
+  id: Scalars['String']['output'];
+  isBlockedByMe: Scalars['Boolean']['output'];
+  isConnected: Scalars['Boolean']['output'];
+  isOnline: Scalars['Boolean']['output'];
+  isReportedByMe: Scalars['Boolean']['output'];
+  lastConnection?: Maybe<Scalars['DateTime']['output']>;
+  lastname: Scalars['String']['output'];
+  likedMe: Scalars['Boolean']['output'];
+  photos: Array<Scalars['String']['output']>;
+  preference: Scalars['String']['output'];
+  tags: Array<Scalars['String']['output']>;
+  username: Scalars['String']['output'];
+};
+
 export type Query = {
   __typename?: 'Query';
+  chatMessages: Array<ChatMessageNode>;
   exploreProfiles: Array<ExploreProfileNode>;
   exploreProfilesCount: Scalars['Int']['output'];
   me?: Maybe<User>;
+  myBlockedUsers: Array<ProfileSummaryNode>;
+  myConnections: Array<ProfileSummaryNode>;
+  myLikers: Array<ProfileSummaryNode>;
+  myLikes: Array<ProfileSummaryNode>;
+  myNotifications: Array<NotificationNode>;
+  myVisitHistory: Array<ProfileSummaryNode>;
+  myVisitors: Array<ProfileSummaryNode>;
   ping: Scalars['String']['output'];
+  userProfile: PublicUserProfile;
+};
+
+
+export type QueryChatMessagesArgs = {
+  userId: Scalars['String']['input'];
 };
 
 
@@ -146,6 +263,49 @@ export type QueryExploreProfilesCountArgs = {
   searchLat?: InputMaybe<Scalars['Float']['input']>;
   searchLng?: InputMaybe<Scalars['Float']['input']>;
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
+
+export type QueryMyConnectionsArgs = {
+  limit?: Scalars['Int']['input'];
+};
+
+
+export type QueryMyLikersArgs = {
+  limit?: Scalars['Int']['input'];
+};
+
+
+export type QueryMyLikesArgs = {
+  limit?: Scalars['Int']['input'];
+};
+
+
+export type QueryMyNotificationsArgs = {
+  limit?: Scalars['Int']['input'];
+};
+
+
+export type QueryMyVisitHistoryArgs = {
+  limit?: Scalars['Int']['input'];
+};
+
+
+export type QueryMyVisitorsArgs = {
+  limit?: Scalars['Int']['input'];
+};
+
+
+export type QueryUserProfileArgs = {
+  recordVisit?: Scalars['Boolean']['input'];
+  userId: Scalars['String']['input'];
+};
+
+export type SocialActionPayload = {
+  __typename?: 'SocialActionPayload';
+  message: Scalars['String']['output'];
+  profile?: Maybe<PublicUserProfile>;
+  success: Scalars['Boolean']['output'];
 };
 
 export type User = {
@@ -241,6 +401,84 @@ export type UpdateProfileMutationVariables = Exact<{
 
 
 export type UpdateProfileMutation = { updateProfile: { message: string, user: { id: number, firstname: string, lastname: string, email: string, age: number, gender: string | null, preference: string, biography: string | null, tags: Array<string>, photos: Array<string> } | null } };
+
+export type PublicProfileFieldsFragment = { id: string, username: string, firstname: string, lastname: string, age: number, gender: string | null, preference: string, biography: string | null, fameRating: number, city: string | null, distanceKm: number | null, isOnline: boolean, lastConnection: unknown, tags: Array<string>, photos: Array<string>, commonTagsCount: number, iLiked: boolean, likedMe: boolean, isConnected: boolean, isBlockedByMe: boolean, hasBlockedMe: boolean, isReportedByMe: boolean, canLike: boolean, canChat: boolean };
+
+export type UserProfileQueryVariables = Exact<{
+  userId: string;
+  recordVisit?: boolean | null | undefined;
+}>;
+
+
+export type UserProfileQuery = { userProfile: { id: string, username: string, firstname: string, lastname: string, age: number, gender: string | null, preference: string, biography: string | null, fameRating: number, city: string | null, distanceKm: number | null, isOnline: boolean, lastConnection: unknown, tags: Array<string>, photos: Array<string>, commonTagsCount: number, iLiked: boolean, likedMe: boolean, isConnected: boolean, isBlockedByMe: boolean, hasBlockedMe: boolean, isReportedByMe: boolean, canLike: boolean, canChat: boolean } };
+
+export type LikeUserMutationVariables = Exact<{
+  userId: string;
+}>;
+
+
+export type LikeUserMutation = { likeUser: { success: boolean, message: string, profile: { id: string, username: string, firstname: string, lastname: string, age: number, gender: string | null, preference: string, biography: string | null, fameRating: number, city: string | null, distanceKm: number | null, isOnline: boolean, lastConnection: unknown, tags: Array<string>, photos: Array<string>, commonTagsCount: number, iLiked: boolean, likedMe: boolean, isConnected: boolean, isBlockedByMe: boolean, hasBlockedMe: boolean, isReportedByMe: boolean, canLike: boolean, canChat: boolean } | null } };
+
+export type UnlikeUserMutationVariables = Exact<{
+  userId: string;
+}>;
+
+
+export type UnlikeUserMutation = { unlikeUser: { success: boolean, message: string, profile: { id: string, username: string, firstname: string, lastname: string, age: number, gender: string | null, preference: string, biography: string | null, fameRating: number, city: string | null, distanceKm: number | null, isOnline: boolean, lastConnection: unknown, tags: Array<string>, photos: Array<string>, commonTagsCount: number, iLiked: boolean, likedMe: boolean, isConnected: boolean, isBlockedByMe: boolean, hasBlockedMe: boolean, isReportedByMe: boolean, canLike: boolean, canChat: boolean } | null } };
+
+export type BlockUserMutationVariables = Exact<{
+  userId: string;
+}>;
+
+
+export type BlockUserMutation = { blockUser: { success: boolean, message: string, profile: { id: string, username: string, firstname: string, lastname: string, age: number, gender: string | null, preference: string, biography: string | null, fameRating: number, city: string | null, distanceKm: number | null, isOnline: boolean, lastConnection: unknown, tags: Array<string>, photos: Array<string>, commonTagsCount: number, iLiked: boolean, likedMe: boolean, isConnected: boolean, isBlockedByMe: boolean, hasBlockedMe: boolean, isReportedByMe: boolean, canLike: boolean, canChat: boolean } | null } };
+
+export type UnblockUserMutationVariables = Exact<{
+  userId: string;
+}>;
+
+
+export type UnblockUserMutation = { unblockUser: { success: boolean, message: string, profile: { id: string, username: string, firstname: string, lastname: string, age: number, gender: string | null, preference: string, biography: string | null, fameRating: number, city: string | null, distanceKm: number | null, isOnline: boolean, lastConnection: unknown, tags: Array<string>, photos: Array<string>, commonTagsCount: number, iLiked: boolean, likedMe: boolean, isConnected: boolean, isBlockedByMe: boolean, hasBlockedMe: boolean, isReportedByMe: boolean, canLike: boolean, canChat: boolean } | null } };
+
+export type ReportUserMutationVariables = Exact<{
+  userId: string;
+  reason?: string | null | undefined;
+}>;
+
+
+export type ReportUserMutation = { reportUser: { success: boolean, message: string, profile: { id: string, username: string, firstname: string, lastname: string, age: number, gender: string | null, preference: string, biography: string | null, fameRating: number, city: string | null, distanceKm: number | null, isOnline: boolean, lastConnection: unknown, tags: Array<string>, photos: Array<string>, commonTagsCount: number, iLiked: boolean, likedMe: boolean, isConnected: boolean, isBlockedByMe: boolean, hasBlockedMe: boolean, isReportedByMe: boolean, canLike: boolean, canChat: boolean } | null } };
+
+export type ChatMessagesQueryVariables = Exact<{
+  userId: string;
+}>;
+
+
+export type ChatMessagesQuery = { chatMessages: Array<{ id: string, senderId: string, receiverId: string, content: string, createdAt: unknown }> };
+
+export type SendMessageMutationVariables = Exact<{
+  userId: string;
+  content: string;
+}>;
+
+
+export type SendMessageMutation = { sendMessage: { id: string, senderId: string, receiverId: string, content: string, createdAt: unknown } };
+
+export type ProfileSummaryFieldsFragment = { id: string, username: string, firstname: string, lastname: string, age: number, fameRating: number, city: string | null, isOnline: boolean, lastConnection: unknown, avatarPath: string | null, createdAt: unknown };
+
+export type MySocialDashboardQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type MySocialDashboardQuery = { myVisitors: Array<{ id: string, username: string, firstname: string, lastname: string, age: number, fameRating: number, city: string | null, isOnline: boolean, lastConnection: unknown, avatarPath: string | null, createdAt: unknown }>, myVisitHistory: Array<{ id: string, username: string, firstname: string, lastname: string, age: number, fameRating: number, city: string | null, isOnline: boolean, lastConnection: unknown, avatarPath: string | null, createdAt: unknown }>, myConnections: Array<{ id: string, username: string, firstname: string, lastname: string, age: number, fameRating: number, city: string | null, isOnline: boolean, lastConnection: unknown, avatarPath: string | null, createdAt: unknown }>, myLikers: Array<{ id: string, username: string, firstname: string, lastname: string, age: number, fameRating: number, city: string | null, isOnline: boolean, lastConnection: unknown, avatarPath: string | null, createdAt: unknown }>, myLikes: Array<{ id: string, username: string, firstname: string, lastname: string, age: number, fameRating: number, city: string | null, isOnline: boolean, lastConnection: unknown, avatarPath: string | null, createdAt: unknown }>, myBlockedUsers: Array<{ id: string, username: string, firstname: string, lastname: string, age: number, fameRating: number, city: string | null, isOnline: boolean, lastConnection: unknown, avatarPath: string | null, createdAt: unknown }> };
+
+export type MyNotificationsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type MyNotificationsQuery = { myNotifications: Array<{ id: string, actorId: string, actorName: string, actorAvatar: string | null, type: string, message: string, isRead: boolean, createdAt: unknown }> };
+
+export type MarkNotificationsReadMutationVariables = Exact<{ [key: string]: never; }>;
+
+
+export type MarkNotificationsReadMutation = { markNotificationsRead: boolean };
 
 export type MeQueryVariables = Exact<{ [key: string]: never; }>;
 

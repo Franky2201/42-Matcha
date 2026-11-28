@@ -7,6 +7,7 @@ import { Footer } from '../components/Footer';
 import { ProfileProvider } from '../context/ProfileContext';
 import { ProfileForm } from '../components/profile/ProfileForm';
 import { LocationSettings } from '../components/profile/LocationSettings';
+import { SocialDashboard } from '../components/profile/SocialDashboard';
 
 export default function ProfilePage() {
 	const { isAuthenticated, logout } = useAuth();
@@ -82,20 +83,7 @@ export default function ProfilePage() {
 
 						{activeTab === 'view' ? (
 							<>
-								<div className="grid gap-4 sm:grid-cols-2">
-									<div className="rounded-2xl border border-white/40 bg-white/50 p-6 backdrop-blur-sm">
-										<h3 className="mb-2 text-lg font-semibold text-neutral-800">Vues du profil</h3>
-										<div className="flex h-32 items-center justify-center rounded-xl border border-dashed border-black/10 bg-black/5 text-neutral-500">
-											[Composant Vues à venir]
-										</div>
-									</div>
-									<div className="rounded-2xl border border-white/40 bg-white/50 p-6 backdrop-blur-sm">
-										<h3 className="mb-2 text-lg font-semibold text-neutral-800">Vos Likes</h3>
-										<div className="flex h-32 items-center justify-center rounded-xl border border-dashed border-black/10 bg-black/5 text-neutral-500">
-											[Composant Likes à venir]
-										</div>
-									</div>
-								</div>
+								<SocialDashboard />
 								<div className="rounded-2xl border border-white/40 bg-white/50 p-6 backdrop-blur-sm">
 									<h3 className="mb-2 text-lg font-semibold text-neutral-800">Localisation</h3>
 									<p className="mb-4 text-sm text-neutral-600">
