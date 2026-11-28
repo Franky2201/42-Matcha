@@ -6,8 +6,11 @@ class ExploreProfileNode:
     id: str
     firstname: str
     lastname: str
-    fameRating: float | None
-    latitude: float | None
-    longitude: float | None
-    tags: list[str] | None
-    photos: list[str] | None
+    age: int
+    gender: str | None
+    fameRating: float
+    distanceKm: int | None
+    city: str | None
+    commonTagsCount: int
+    tags: list[str]
+    photos: list[str]

@@ -36,6 +36,10 @@ class ExploreQuery:
         fameMax: float | None = None,
         distanceMax: float | None = None,
         tags: list[str] | None = None,
+        commonTagsMin: int | None = None,
+        searchLat: float | None = None,
+        searchLng: float | None = None,
+        searchCity: str | None = None,
         sortBy: str | None = None,
         sortOrder: str | None = None,
     ) -> list[ExploreProfileNode]:
@@ -50,6 +54,10 @@ class ExploreQuery:
             "fameMax": fameMax,
             "distanceMax": distanceMax,
             "tags": tags,
+            "commonTagsMin": commonTagsMin,
+            "searchLat": searchLat,
+            "searchLng": searchLng,
+            "searchCity": searchCity,
             "sortBy": sortBy,
             "sortOrder": sortOrder,
         }
@@ -66,6 +74,10 @@ class ExploreQuery:
         fameMax: float | None = None,
         distanceMax: float | None = None,
         tags: list[str] | None = None,
+        commonTagsMin: int | None = None,
+        searchLat: float | None = None,
+        searchLng: float | None = None,
+        searchCity: str | None = None,
     ) -> int:
         user = get_authenticated_user(info)
 
@@ -76,6 +88,10 @@ class ExploreQuery:
             "fameMax": fameMax,
             "distanceMax": distanceMax,
             "tags": tags,
+            "commonTagsMin": commonTagsMin,
+            "searchLat": searchLat,
+            "searchLng": searchLng,
+            "searchCity": searchCity,
         }
 
         return get_explore_profiles_count(info.context.db_pool, user, filters)

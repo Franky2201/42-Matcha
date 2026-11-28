@@ -15,11 +15,14 @@ def get_explore_profiles(
             id=str(r["id"]),
             firstname=r["firstname"],
             lastname=r["lastname"],
-            fameRating=r.get("fame_rating"),
-            latitude=r.get("latitude"),
-            longitude=r.get("longitude"),
-            tags=r.get("tags", []),
-            photos=r.get("photos", []),
+            age=int(r.get("age") or 18),
+            gender=r.get("gender"),
+            fameRating=float(r.get("fame_rating") or 0.0),
+            distanceKm=r.get("distance_km"),
+            city=r.get("city"),
+            commonTagsCount=int(r.get("common_tags_count") or 0),
+            tags=r.get("tags") or [],
+            photos=r.get("photos") or [],
         )
         for r in records
     ]
