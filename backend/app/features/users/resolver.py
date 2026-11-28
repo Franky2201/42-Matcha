@@ -6,8 +6,10 @@ from app.features.users.repository import verify_user_in_db
 from app.features.users.schemas import User, UserPayload
 from app.features.users.service import (
     get_me,
+    process_clear_location,
     process_password_reset,
     process_password_reset_request,
+    process_update_gdpr_consent,
     process_update_location,
     process_update_profile,
     register_user,
@@ -25,9 +27,16 @@ class UserMutation:
         firstname: str,
         lastname: str,
         password: str,
+        gdpr_consent: bool = False,
     ) -> UserPayload:
         return register_user(
-            info.context.db_pool, email, username, firstname, lastname, password
+            info.context.db_pool,
+            email,
+            username,
+            firstname,
+            lastname,
+            password,
+            gdpr_consent,
         )
 
     @strawberry.mutation
@@ -85,12 +94,36 @@ class UserMutation:
             return UserPayload(user=None, message=str(e))
 
     @strawberry.mutation
-    def update_location(self, info: Info, latitude: float, longitude: float) -> User:
+    def update_location(
+        self,
+        info: Info,
+        latitude: float,
+        longitude: float,
+        city: str | None = None,
+        location_consent: bool = True,
+    ) -> User:
         return process_update_location(
             info.context.db_pool,
             info.context.request,
             latitude,
             longitude,
+            city,
+            location_consent,
+        )
+
+    @strawberry.mutation
+    def clear_location(self, info: Info) -> User:
+        return process_clear_location(
+            info.context.db_pool,
+            info.context.request,
+        )
+
+    @strawberry.mutation
+    def update_gdpr_consent(self, info: Info, consent: bool) -> User:
+        return process_update_gdpr_consent(
+            info.context.db_pool,
+            info.context.request,
+            consent,
         )
 
 

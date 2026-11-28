@@ -18,6 +18,10 @@ class User:
     fame_rating: float
     latitude: float | None
     longitude: float | None
+    city: str | None
+    gdpr_consent: bool
+    gdpr_consent_at: datetime | None
+    location_consent: bool
     last_connection: datetime | None
     is_online: bool
     updated_at: datetime
