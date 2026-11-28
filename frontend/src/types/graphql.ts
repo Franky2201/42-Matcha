@@ -25,8 +25,27 @@ export type ChatMessageNode = {
   content: Scalars['String']['output'];
   createdAt: Scalars['DateTime']['output'];
   id: Scalars['String']['output'];
+  isRead: Scalars['Boolean']['output'];
   receiverId: Scalars['String']['output'];
   senderId: Scalars['String']['output'];
+};
+
+export type ConversationNode = {
+  __typename?: 'ConversationNode';
+  age: Scalars['Int']['output'];
+  avatarPath?: Maybe<Scalars['String']['output']>;
+  city?: Maybe<Scalars['String']['output']>;
+  fameRating: Scalars['Float']['output'];
+  firstname: Scalars['String']['output'];
+  isOnline: Scalars['Boolean']['output'];
+  lastConnection?: Maybe<Scalars['DateTime']['output']>;
+  lastMessage?: Maybe<Scalars['String']['output']>;
+  lastMessageAt?: Maybe<Scalars['DateTime']['output']>;
+  lastMessageSenderId?: Maybe<Scalars['String']['output']>;
+  lastname: Scalars['String']['output'];
+  unreadCount: Scalars['Int']['output'];
+  userId: Scalars['String']['output'];
+  username: Scalars['String']['output'];
 };
 
 export type ExploreProfileNode = {
@@ -51,6 +70,8 @@ export type Mutation = {
   likeUser: SocialActionPayload;
   login: AuthPayload;
   logout: Scalars['String']['output'];
+  markMessagesRead: Scalars['Boolean']['output'];
+  markNotificationRead: Scalars['Boolean']['output'];
   markNotificationsRead: Scalars['Boolean']['output'];
   register: UserPayload;
   reportUser: SocialActionPayload;
@@ -79,6 +100,16 @@ export type MutationLikeUserArgs = {
 export type MutationLoginArgs = {
   password: Scalars['String']['input'];
   username: Scalars['String']['input'];
+};
+
+
+export type MutationMarkMessagesReadArgs = {
+  userId: Scalars['String']['input'];
+};
+
+
+export type MutationMarkNotificationReadArgs = {
+  notificationId: Scalars['String']['input'];
 };
 
 
@@ -219,12 +250,14 @@ export type Query = {
   me?: Maybe<User>;
   myBlockedUsers: Array<ProfileSummaryNode>;
   myConnections: Array<ProfileSummaryNode>;
+  myConversations: Array<ConversationNode>;
   myLikers: Array<ProfileSummaryNode>;
   myLikes: Array<ProfileSummaryNode>;
   myNotifications: Array<NotificationNode>;
   myVisitHistory: Array<ProfileSummaryNode>;
   myVisitors: Array<ProfileSummaryNode>;
   ping: Scalars['String']['output'];
+  realtimeStatus: RealtimeSummary;
   userProfile: PublicUserProfile;
 };
 
@@ -299,6 +332,13 @@ export type QueryMyVisitorsArgs = {
 export type QueryUserProfileArgs = {
   recordVisit?: Scalars['Boolean']['input'];
   userId: Scalars['String']['input'];
+};
+
+export type RealtimeSummary = {
+  __typename?: 'RealtimeSummary';
+  recentNotifications: Array<NotificationNode>;
+  unreadMessagesCount: Scalars['Int']['output'];
+  unreadNotificationsCount: Scalars['Int']['output'];
 };
 
 export type SocialActionPayload = {
@@ -453,7 +493,7 @@ export type ChatMessagesQueryVariables = Exact<{
 }>;
 
 
-export type ChatMessagesQuery = { chatMessages: Array<{ id: string, senderId: string, receiverId: string, content: string, createdAt: unknown }> };
+export type ChatMessagesQuery = { chatMessages: Array<{ id: string, senderId: string, receiverId: string, content: string, isRead: boolean, createdAt: unknown }> };
 
 export type SendMessageMutationVariables = Exact<{
   userId: string;
@@ -461,7 +501,24 @@ export type SendMessageMutationVariables = Exact<{
 }>;
 
 
-export type SendMessageMutation = { sendMessage: { id: string, senderId: string, receiverId: string, content: string, createdAt: unknown } };
+export type SendMessageMutation = { sendMessage: { id: string, senderId: string, receiverId: string, content: string, isRead: boolean, createdAt: unknown } };
+
+export type MyConversationsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type MyConversationsQuery = { myConversations: Array<{ userId: string, username: string, firstname: string, lastname: string, age: number, fameRating: number, city: string | null, isOnline: boolean, lastConnection: unknown, avatarPath: string | null, lastMessage: string | null, lastMessageSenderId: string | null, lastMessageAt: unknown, unreadCount: number }> };
+
+export type MarkMessagesReadMutationVariables = Exact<{
+  userId: string;
+}>;
+
+
+export type MarkMessagesReadMutation = { markMessagesRead: boolean };
+
+export type RealtimeStatusQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type RealtimeStatusQuery = { realtimeStatus: { unreadNotificationsCount: number, unreadMessagesCount: number, recentNotifications: Array<{ id: string, actorId: string, actorName: string, actorAvatar: string | null, type: string, message: string, isRead: boolean, createdAt: unknown }> } };
 
 export type ProfileSummaryFieldsFragment = { id: string, username: string, firstname: string, lastname: string, age: number, fameRating: number, city: string | null, isOnline: boolean, lastConnection: unknown, avatarPath: string | null, createdAt: unknown };
 
@@ -479,6 +536,13 @@ export type MarkNotificationsReadMutationVariables = Exact<{ [key: string]: neve
 
 
 export type MarkNotificationsReadMutation = { markNotificationsRead: boolean };
+
+export type MarkNotificationReadMutationVariables = Exact<{
+  notificationId: string;
+}>;
+
+
+export type MarkNotificationReadMutation = { markNotificationRead: boolean };
 
 export type MeQueryVariables = Exact<{ [key: string]: never; }>;
 

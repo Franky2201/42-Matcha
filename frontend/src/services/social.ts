@@ -46,7 +46,25 @@ export interface ChatMessageData {
 	senderId: string;
 	receiverId: string;
 	content: string;
+	isRead: boolean;
 	createdAt: string;
+}
+
+export interface ConversationData {
+	userId: string;
+	username: string;
+	firstname: string;
+	lastname: string;
+	age: number;
+	fameRating: number;
+	city?: string | null;
+	isOnline: boolean;
+	lastConnection?: string | null;
+	avatarPath?: string | null;
+	lastMessage?: string | null;
+	lastMessageSenderId?: string | null;
+	lastMessageAt?: string | null;
+	unreadCount: number;
 }
 
 export interface NotificationData {
@@ -58,6 +76,12 @@ export interface NotificationData {
 	message: string;
 	isRead: boolean;
 	createdAt: string;
+}
+
+export interface RealtimeSummaryData {
+	unreadNotificationsCount: number;
+	unreadMessagesCount: number;
+	recentNotifications: NotificationData[];
 }
 
 export const PUBLIC_PROFILE_FIELDS = gql`
@@ -191,6 +215,7 @@ export const CHAT_MESSAGES_QUERY: TypedDocumentNode<
 			senderId
 			receiverId
 			content
+			isRead
 			createdAt
 		}
 	}
@@ -206,7 +231,61 @@ export const SEND_MESSAGE_MUTATION: TypedDocumentNode<
 			senderId
 			receiverId
 			content
+			isRead
 			createdAt
+		}
+	}
+`;
+
+export const MY_CONVERSATIONS_QUERY: TypedDocumentNode<{
+	myConversations: ConversationData[];
+}> = gql`
+	query MyConversations {
+		myConversations {
+			userId
+			username
+			firstname
+			lastname
+			age
+			fameRating
+			city
+			isOnline
+			lastConnection
+			avatarPath
+			lastMessage
+			lastMessageSenderId
+			lastMessageAt
+			unreadCount
+		}
+	}
+`;
+
+export const MARK_MESSAGES_READ_MUTATION: TypedDocumentNode<
+	{ markMessagesRead: boolean },
+	{ userId: string }
+> = gql`
+	mutation MarkMessagesRead($userId: String!) {
+		markMessagesRead(userId: $userId)
+	}
+`;
+
+export const REALTIME_STATUS_QUERY: TypedDocumentNode<{
+	realtimeStatus: RealtimeSummaryData;
+}> = gql`
+	query RealtimeStatus {
+		realtimeStatus {
+			unreadNotificationsCount
+			unreadMessagesCount
+			recentNotifications {
+				id
+				actorId
+				actorName
+				actorAvatar
+				type
+				message
+				isRead
+				createdAt
+			}
 		}
 	}
 `;
@@ -280,5 +359,14 @@ export const MARK_NOTIFICATIONS_READ_MUTATION: TypedDocumentNode<{
 }> = gql`
 	mutation MarkNotificationsRead {
 		markNotificationsRead
+	}
+`;
+
+export const MARK_NOTIFICATION_READ_MUTATION: TypedDocumentNode<
+	{ markNotificationRead: boolean },
+	{ notificationId: string }
+> = gql`
+	mutation MarkNotificationRead($notificationId: String!) {
+		markNotificationRead(notificationId: $notificationId)
 	}
 `;
