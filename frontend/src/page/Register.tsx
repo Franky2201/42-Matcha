@@ -11,6 +11,7 @@ export default function Register() {
   const [firstname, setFirstname] = useState('');
   const [lastname, setLastname] = useState('');
   const [password, setPassword] = useState('');
+  const [gdprConsent, setGdprConsent] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -22,6 +23,11 @@ export default function Register() {
     setError('');
     setSuccess('');
 
+    if (!gdprConsent) {
+      setError('Vous devez accepter la politique de confidentialité (RGPD) pour créer un compte.');
+      return;
+    }
+
     const lowerPassword = password.toLowerCase();
     if (FORBIDDEN_PASSWORDS.some(word => lowerPassword.includes(word))) {
       setError('Votre mot de passe contient un mot anglais trop commun ou est trop faible.');
@@ -30,7 +36,7 @@ export default function Register() {
 
     try {
       const { data } = await registerMutation({
-        variables: { email, username, firstname, lastname, password }
+        variables: { email, username, firstname, lastname, password, gdprConsent }
       });
 
       if (data?.register?.user) {
@@ -130,6 +136,18 @@ export default function Register() {
                   type="password"
                 />
               </div>
+              <label className="flex items-start gap-2.5 rounded-xl bg-white/70 p-3 text-xs text-neutral-700">
+                <input
+                  type="checkbox"
+                  checked={gdprConsent}
+                  onChange={(e) => setGdprConsent(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-primary"
+                  required
+                />
+                <span>
+                  Conformément au <strong>RGPD</strong>, j'accepte explicitement que Matcha traite mes données de profil (identité, âge, préférences, centres d'intérêt) pour le fonctionnement du matching. La géolocalisation reste optionnelle et nécessite un consentement séparé.
+                </span>
+              </label>
               <div className="col-span-full pt-2">
                 <button
                   className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-xl bg-primary px-5 py-3 font-medium text-white duration-200 hover:bg-primary-hover focus:ring-2 focus:ring-black focus:ring-offset-2 disabled:opacity-50"
