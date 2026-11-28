@@ -3,11 +3,13 @@ import { createContext, useState, useEffect, type ReactNode } from 'react';
 import { useMutation } from '@apollo/client/react';
 import { UPDATE_PROFILE_MUTATION } from '../services/profile';
 import { useUser } from './UserContext';
+import type { UpdateProfileMutation } from '../types/graphql';
 
 export interface ProfileData {
 	firstname: string;
 	lastname: string;
 	email: string;
+	age: number | '';
 	gender: string;
 	preference: string;
 	biography: string;
@@ -27,12 +29,13 @@ export const ProfileContext = createContext<ProfileContextType | undefined>(unde
 
 export function ProfileProvider({ children }: { children: ReactNode }) {
 	const { user } = useUser();
-	const [updateProfile, { loading: isSubmitting }] = useMutation(UPDATE_PROFILE_MUTATION);
+	const [updateProfile, { loading: isSubmitting }] = useMutation<UpdateProfileMutation>(UPDATE_PROFILE_MUTATION);
 
 	const [formData, setFormData] = useState<ProfileData>({
 		firstname: '',
 		lastname: '',
 		email: '',
+		age: '',
 		gender: '',
 		preference: '',
 		biography: '',
@@ -55,6 +58,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 					firstname: user.firstname,
 					lastname: user.lastname,
 					email: user.email,
+					age: user.age || '',
 					gender: user.gender || '',
 					preference: user.preference || '',
 					biography: user.biography || '',
@@ -83,11 +87,12 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 		if (!formData.firstname.trim()) newErrors.firstname = 'Le prénom est requis';
 		if (!formData.lastname.trim()) newErrors.lastname = 'Le nom est requis';
 		if (!emailRegex.test(formData.email)) newErrors.email = 'Email invalide';
+		if (!formData.age || formData.age < 18 || formData.age > 99) newErrors.age = 'L\'âge doit être compris entre 18 et 99 ans';
 		if (!formData.gender) newErrors.gender = 'Veuillez sélectionner un genre';
 		if (!formData.preference) newErrors.preference = 'Veuillez sélectionner une préférence';
 		if (formData.biography.length > 500) newErrors.biography = 'La biographie doit faire moins de 500 caractères';
 		if (formData.tags.length === 0) newErrors.tags = 'Ajoutez au moins un intérêt';
-		if (!formData.photos[0]) newErrors.photos = 'La photo de profil (première photo) est obligatoire';
+		if (!formData.photos[0]) newErrors.photos = 'La photo de profil est obligatoire';
 
 		setErrors(newErrors);
 		return Object.keys(newErrors).length === 0;
@@ -116,11 +121,12 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 				return null;
 			});
 
-			await updateProfile({
+			const response = await updateProfile({
 				variables: {
 					firstname: formData.firstname.trim(),
 					lastname: formData.lastname.trim(),
 					email: formData.email.trim(),
+					age: Number(formData.age),
 					gender: formData.gender || null,
 					preference: formData.preference || null,
 					biography: formData.biography.trim() || null,
@@ -129,10 +135,17 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 					photoMapping: JSON.stringify(photoMapping),
 				},
 			});
-			window.scrollTo({ top: 0, behavior: 'smooth' });
+
+			const data = response.data;
+
+			if (data?.updateProfile?.user) {
+				window.scrollTo({ top: 0, behavior: 'smooth' });
+			} else {
+				setErrors({ global: data?.updateProfile?.message || 'Erreur lors de la sauvegarde.' });
+			}
 		} catch (err) {
 			console.error(err);
-			setErrors({ global: 'Erreur lors de la sauvegarde du profil. Vérifiez la console.' });
+			setErrors({ global: 'Erreur réseau lors de la sauvegarde du profil.' });
 		}
 	};
 

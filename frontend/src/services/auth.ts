@@ -15,8 +15,8 @@ export const LOGIN_MUTATION: TypedDocumentNode<LoginMutation, LoginMutationVaria
 `;
 
 export const REGISTER_MUTATION: TypedDocumentNode<RegisterMutation, RegisterMutationVariables> = gql`
-  mutation Register($email: String!, $username: String!, $firstname: String!, $lastname: String!, $password: String!) {
-    register(email: $email, username: $username, firstname: $firstname, lastname: $lastname, password: $password) {
+  mutation Register($email: String!, $username: String!, $firstname: String!, $lastname: String!, $password: String!, $gdprConsent: Boolean!) {
+    register(email: $email, username: $username, firstname: $firstname, lastname: $lastname, password: $password, gdprConsent: $gdprConsent) {
       user {
         id
       }

@@ -9,12 +9,17 @@ CREATE TABLE IF NOT EXISTS users (
     firstname VARCHAR(100) NOT NULL,
     password_hash VARCHAR(255),
     is_verified BOOLEAN DEFAULT FALSE,
+    age INT DEFAULT 18,
     gender user_gender,
     preference user_preference DEFAULT 'all',
     biography TEXT,
     fame_rating DECIMAL(5,2) DEFAULT 0.00,
     latitude DOUBLE PRECISION,
     longitude DOUBLE PRECISION,
+    city VARCHAR(120),
+    gdpr_consent BOOLEAN DEFAULT FALSE,
+    gdpr_consent_at TIMESTAMP WITH TIME ZONE,
+    location_consent BOOLEAN DEFAULT FALSE,
     last_connection TIMESTAMP WITH TIME ZONE,
     is_online BOOLEAN DEFAULT FALSE,
     oauth_42_id VARCHAR(255) UNIQUE,
@@ -25,20 +30,55 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-INSERT INTO users (email, username, lastname, firstname, password_hash)
+CREATE TABLE IF NOT EXISTS profile_views (
+    id SERIAL PRIMARY KEY,
+    viewer_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    viewed_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (viewer_id, viewed_id)
+);
+
+CREATE TABLE IF NOT EXISTS profile_likes (
+    id SERIAL PRIMARY KEY,
+    liker_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    liked_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (liker_id, liked_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_blocks (
+    id SERIAL PRIMARY KEY,
+    blocker_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    blocked_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (blocker_id, blocked_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_reports (
+    id SERIAL PRIMARY KEY,
+    reporter_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reported_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reason TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (reporter_id, reported_id)
+);
+
+INSERT INTO users (email, username, lastname, firstname, password_hash, age)
 VALUES (
     'juhanse@matcha.com',
     'juhanse',
     'Hanse',
     'Julien',
-    '$2a$12$TCaK2eUoU3gHk3uZJ872..de0VXoYsaBevl5p7h0jJv/zTAnx8hGK'
+    '$2a$12$TCaK2eUoU3gHk3uZJ872..de0VXoYsaBevl5p7h0jJv/zTAnx8hGK',
+    25
 ) ON CONFLICT (email) DO NOTHING;
 
-INSERT INTO users (email, username, lastname, firstname, password_hash)
+INSERT INTO users (email, username, lastname, firstname, password_hash, age)
 VALUES (
     'michel@matcha.com',
     'michel',
     'Michel',
     'Michel',
-    '$2a$12$TCaK2eUoU3gHk3uZJ872..de0VXoYsaBevl5p7h0jJv/zTAnx8hGK'
+    '$2a$12$TCaK2eUoU3gHk3uZJ872..de0VXoYsaBevl5p7h0jJv/zTAnx8hGK',
+    30
 ) ON CONFLICT (email) DO NOTHING;

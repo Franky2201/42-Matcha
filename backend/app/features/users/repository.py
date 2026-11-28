@@ -1,6 +1,14 @@
 from psycopg2 import errors
 from psycopg2.extras import RealDictCursor
 
+USER_SELECT_FIELDS = """
+    id, email, username, lastname, firstname, is_verified,
+    age, gender::text, preference::text, biography,
+    fame_rating, latitude, longitude, city,
+    gdpr_consent, gdpr_consent_at, location_consent,
+    last_connection, is_online, updated_at, created_at, tags, photos
+"""
+
 
 def create_user_in_db(
     pool,
@@ -9,37 +17,26 @@ def create_user_in_db(
     firstname: str,
     lastname: str,
     password_hash: str,
+    gdpr_consent: bool = False,
 ) -> dict | None:
-    query = """
+    query = f"""
         INSERT INTO users (
             email,
             username,
             firstname,
             lastname,
             password_hash,
+            gdpr_consent,
+            gdpr_consent_at,
             tags,
             photos
         )
-        VALUES (%s, %s, %s, %s, %s, '{}', '{}')
-        RETURNING
-            id,
-            email,
-            username,
-            lastname,
-            firstname,
-            is_verified,
-            gender::text,
-            preference::text,
-            biography,
-            fame_rating,
-            latitude,
-            longitude,
-            last_connection,
-            is_online,
-            updated_at,
-            created_at,
-            tags,
-            photos;
+        VALUES (
+            %s, %s, %s, %s, %s, %s,
+            CASE WHEN %s THEN NOW() ELSE NULL END,
+            '{{}}', '{{}}'
+        )
+        RETURNING {USER_SELECT_FIELDS};
     """
     conn = pool.getconn()
     try:
@@ -47,7 +44,15 @@ def create_user_in_db(
             try:
                 cur.execute(
                     query,
-                    (email, username, firstname, lastname, password_hash),
+                    (
+                        email,
+                        username,
+                        firstname,
+                        lastname,
+                        password_hash,
+                        gdpr_consent,
+                        gdpr_consent,
+                    ),
                 )
                 record = cur.fetchone()
                 conn.commit()
@@ -60,12 +65,9 @@ def create_user_in_db(
 
 
 def get_user_by_id(pool, user_id: int) -> dict | None:
-    query = """
-        SELECT id, email, username, lastname, firstname, is_verified, 
-               gender::text, preference::text, biography, fame_rating, 
-               latitude, longitude, last_connection, is_online, 
-               updated_at, created_at, tags, photos
-        FROM users 
+    query = f"""
+        SELECT {USER_SELECT_FIELDS}
+        FROM users
         WHERE id = %s;
     """
     conn = pool.getconn()
@@ -122,43 +124,27 @@ def update_user_profile_in_db(
     firstname: str,
     lastname: str,
     email: str,
+    age: int,
     gender: str | None,
     preference: str | None,
     biography: str | None,
     tags: list[str],
     photos: list[str],
 ) -> dict | None:
-    query = """
+    query = f"""
         UPDATE users SET
             firstname = %s,
             lastname = %s,
             email = %s,
+            age = %s,
             gender = %s,
-            preference = %s,
+            preference = COALESCE(%s, 'all'::user_preference),
             biography = %s,
             tags = %s,
             photos = %s,
             updated_at = NOW()
         WHERE id = %s
-        RETURNING
-            id,
-            email,
-            username,
-            lastname,
-            firstname,
-            is_verified,
-            gender::text,
-            preference::text,
-            biography,
-            fame_rating,
-            latitude,
-            longitude,
-            last_connection,
-            is_online,
-            updated_at,
-            created_at,
-            tags,
-            photos;
+        RETURNING {USER_SELECT_FIELDS};
     """
     conn = pool.getconn()
     try:
@@ -170,6 +156,7 @@ def update_user_profile_in_db(
                         firstname,
                         lastname,
                         email,
+                        age,
                         gender,
                         preference,
                         biography,
@@ -189,22 +176,27 @@ def update_user_profile_in_db(
 
 
 def update_user_location_in_db(
-    pool, user_id: int, latitude: float, longitude: float
+    pool,
+    user_id: int,
+    latitude: float,
+    longitude: float,
+    city: str | None = None,
+    location_consent: bool = True,
 ) -> dict | None:
-    query = """
-        UPDATE users 
-        SET latitude = %s, longitude = %s, updated_at = NOW()
+    query = f"""
+        UPDATE users
+        SET latitude = %s,
+            longitude = %s,
+            city = %s,
+            location_consent = %s,
+            updated_at = NOW()
         WHERE id = %s
-        RETURNING
-            id, email, username, lastname, firstname, is_verified,
-            gender::text, preference::text, biography, fame_rating,
-            latitude, longitude, last_connection, is_online,
-            updated_at, created_at, tags, photos;
+        RETURNING {USER_SELECT_FIELDS};
     """
     conn = pool.getconn()
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute(query, (latitude, longitude, user_id))
+            cur.execute(query, (latitude, longitude, city, location_consent, user_id))
             record = cur.fetchone()
             conn.commit()
             return dict(record) if record else None
@@ -212,31 +204,43 @@ def update_user_location_in_db(
         pool.putconn(conn)
 
 
-def get_all_users_for_explore(
-    pool, current_user_id: int, limit: int, offset: int
-) -> list[dict]:
-    query = """
-        SELECT * FROM users
-        WHERE id != %s
-        ORDER BY created_at DESC
-        LIMIT %s OFFSET %s;
+def clear_user_location_in_db(pool, user_id: int) -> dict | None:
+    query = f"""
+        UPDATE users
+        SET latitude = NULL,
+            longitude = NULL,
+            city = NULL,
+            location_consent = FALSE,
+            updated_at = NOW()
+        WHERE id = %s
+        RETURNING {USER_SELECT_FIELDS};
     """
     conn = pool.getconn()
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute(query, (current_user_id, limit, offset))
-            return [dict(record) for record in cur.fetchall()]
+            cur.execute(query, (user_id,))
+            record = cur.fetchone()
+            conn.commit()
+            return dict(record) if record else None
     finally:
         pool.putconn(conn)
 
 
-def get_explore_profiles_count(pool, current_user_id: int) -> int:
-    query = "SELECT COUNT(*) FROM users WHERE id != %s;"
+def update_gdpr_consent_in_db(pool, user_id: int, consent: bool) -> dict | None:
+    query = f"""
+        UPDATE users
+        SET gdpr_consent = %s,
+            gdpr_consent_at = CASE WHEN %s THEN NOW() ELSE NULL END,
+            updated_at = NOW()
+        WHERE id = %s
+        RETURNING {USER_SELECT_FIELDS};
+    """
     conn = pool.getconn()
     try:
-        with conn.cursor() as cur:
-            cur.execute(query, (current_user_id,))
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(query, (consent, consent, user_id))
             record = cur.fetchone()
-            return record[0] if record else 0
+            conn.commit()
+            return dict(record) if record else None
     finally:
         pool.putconn(conn)

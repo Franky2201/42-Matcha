@@ -1,5 +1,5 @@
 import { gql, type TypedDocumentNode } from '@apollo/client';
-import type { 
+import type {
   MeQuery, MeQueryVariables,
   RequestPasswordResetMutation, RequestPasswordResetMutationVariables,
   ResetPasswordMutation, ResetPasswordMutationVariables,
@@ -14,6 +14,7 @@ export const ME_QUERY: TypedDocumentNode<MeQuery, MeQueryVariables> = gql`
       email
       firstname
       lastname
+      age
       fameRating
       gender
       preference
@@ -22,6 +23,9 @@ export const ME_QUERY: TypedDocumentNode<MeQuery, MeQueryVariables> = gql`
       photos
       latitude
       longitude
+      city
+      gdprConsent
+      locationConsent
     }
   }
 `;
@@ -45,11 +49,36 @@ export const RESET_PASSWORD_MUTATION: TypedDocumentNode<ResetPasswordMutation, R
 `;
 
 export const UPDATE_LOCATION_MUTATION = gql`
-  mutation UpdateLocation($latitude: Float!, $longitude: Float!) {
-    updateLocation(latitude: $latitude, longitude: $longitude) {
+  mutation UpdateLocation($latitude: Float!, $longitude: Float!, $city: String, $locationConsent: Boolean!) {
+    updateLocation(latitude: $latitude, longitude: $longitude, city: $city, locationConsent: $locationConsent) {
       id
       latitude
       longitude
+      city
+      locationConsent
+      fameRating
+    }
+  }
+`;
+
+export const CLEAR_LOCATION_MUTATION = gql`
+  mutation ClearLocation {
+    clearLocation {
+      id
+      latitude
+      longitude
+      city
+      locationConsent
+      fameRating
+    }
+  }
+`;
+
+export const UPDATE_GDPR_CONSENT_MUTATION = gql`
+  mutation UpdateGdprConsent($consent: Boolean!) {
+    updateGdprConsent(consent: $consent) {
+      id
+      gdprConsent
     }
   }
 `;

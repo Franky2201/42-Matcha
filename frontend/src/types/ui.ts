@@ -2,7 +2,12 @@ export interface GridProfile {
 	id: string;
 	firstname: string;
 	lastname: string;
-	distance: number;
+	age: number;
+	gender?: string | null;
+	fameRating: number;
+	distanceKm: number | null;
+	city?: string | null;
+	commonTagsCount: number;
 	tags: string[];
 	avatarUrl: string;
 }
@@ -14,6 +19,7 @@ export interface CurrentUser {
 	avatarUrl: string;
 	firstname: string;
 	lastname: string;
+	age: number;
 	gender: string;
 	preference: string;
 	biography: string;
@@ -21,4 +27,7 @@ export interface CurrentUser {
 	photos: string[];
 	latitude?: number | null;
 	longitude?: number | null;
+	city?: string | null;
+	gdprConsent: boolean;
+	locationConsent: boolean;
 }
