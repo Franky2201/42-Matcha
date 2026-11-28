@@ -7,6 +7,9 @@ export function getImageUrl(photoPath: string | undefined | null, fallbackName: 
 		return photoPath;
 	}
 
-	const cleanPath = photoPath.startsWith('/') ? photoPath.slice(1) : photoPath;
+	let cleanPath = photoPath.startsWith('/') ? photoPath.slice(1) : photoPath;
+	if (cleanPath.startsWith('uploads/')) {
+		cleanPath = cleanPath.slice('uploads/'.length);
+	}
 	return `/uploads/${cleanPath}`;
 }

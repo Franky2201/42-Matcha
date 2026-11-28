@@ -22,23 +22,28 @@ export type AuthPayload = {
 
 export type ExploreProfileNode = {
   __typename?: 'ExploreProfileNode';
-  fameRating?: Maybe<Scalars['Float']['output']>;
+  age: Scalars['Int']['output'];
+  city?: Maybe<Scalars['String']['output']>;
+  commonTagsCount: Scalars['Int']['output'];
+  distanceKm?: Maybe<Scalars['Int']['output']>;
+  fameRating: Scalars['Float']['output'];
   firstname: Scalars['String']['output'];
+  gender?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
   lastname: Scalars['String']['output'];
-  latitude?: Maybe<Scalars['Float']['output']>;
-  longitude?: Maybe<Scalars['Float']['output']>;
-  photos?: Maybe<Array<Scalars['String']['output']>>;
-  tags?: Maybe<Array<Scalars['String']['output']>>;
+  photos: Array<Scalars['String']['output']>;
+  tags: Array<Scalars['String']['output']>;
 };
 
 export type Mutation = {
   __typename?: 'Mutation';
+  clearLocation: User;
   login: AuthPayload;
   logout: Scalars['String']['output'];
   register: UserPayload;
   requestPasswordReset: Scalars['String']['output'];
   resetPassword: Scalars['String']['output'];
+  updateGdprConsent: User;
   updateLocation: User;
   updateProfile: UserPayload;
   verifyEmail: Scalars['String']['output'];
@@ -54,6 +59,7 @@ export type MutationLoginArgs = {
 export type MutationRegisterArgs = {
   email: Scalars['String']['input'];
   firstname: Scalars['String']['input'];
+  gdprConsent?: Scalars['Boolean']['input'];
   lastname: Scalars['String']['input'];
   password: Scalars['String']['input'];
   username: Scalars['String']['input'];
@@ -71,8 +77,15 @@ export type MutationResetPasswordArgs = {
 };
 
 
+export type MutationUpdateGdprConsentArgs = {
+  consent: Scalars['Boolean']['input'];
+};
+
+
 export type MutationUpdateLocationArgs = {
+  city?: InputMaybe<Scalars['String']['input']>;
   latitude: Scalars['Float']['input'];
+  locationConsent?: Scalars['Boolean']['input'];
   longitude: Scalars['Float']['input'];
 };
 
@@ -107,11 +120,15 @@ export type Query = {
 export type QueryExploreProfilesArgs = {
   ageMax?: InputMaybe<Scalars['Int']['input']>;
   ageMin?: InputMaybe<Scalars['Int']['input']>;
+  commonTagsMin?: InputMaybe<Scalars['Int']['input']>;
   distanceMax?: InputMaybe<Scalars['Float']['input']>;
   fameMax?: InputMaybe<Scalars['Float']['input']>;
   fameMin?: InputMaybe<Scalars['Float']['input']>;
   limit: Scalars['Int']['input'];
   offset: Scalars['Int']['input'];
+  searchCity?: InputMaybe<Scalars['String']['input']>;
+  searchLat?: InputMaybe<Scalars['Float']['input']>;
+  searchLng?: InputMaybe<Scalars['Float']['input']>;
   sortBy?: InputMaybe<Scalars['String']['input']>;
   sortOrder?: InputMaybe<Scalars['String']['input']>;
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
@@ -121,9 +138,13 @@ export type QueryExploreProfilesArgs = {
 export type QueryExploreProfilesCountArgs = {
   ageMax?: InputMaybe<Scalars['Int']['input']>;
   ageMin?: InputMaybe<Scalars['Int']['input']>;
+  commonTagsMin?: InputMaybe<Scalars['Int']['input']>;
   distanceMax?: InputMaybe<Scalars['Float']['input']>;
   fameMax?: InputMaybe<Scalars['Float']['input']>;
   fameMin?: InputMaybe<Scalars['Float']['input']>;
+  searchCity?: InputMaybe<Scalars['String']['input']>;
+  searchLat?: InputMaybe<Scalars['Float']['input']>;
+  searchLng?: InputMaybe<Scalars['Float']['input']>;
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
@@ -131,10 +152,13 @@ export type User = {
   __typename?: 'User';
   age: Scalars['Int']['output'];
   biography?: Maybe<Scalars['String']['output']>;
+  city?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
   email: Scalars['String']['output'];
   fameRating: Scalars['Float']['output'];
   firstname: Scalars['String']['output'];
+  gdprConsent: Scalars['Boolean']['output'];
+  gdprConsentAt?: Maybe<Scalars['DateTime']['output']>;
   gender?: Maybe<Scalars['String']['output']>;
   id: Scalars['Int']['output'];
   isOnline: Scalars['Boolean']['output'];
@@ -142,6 +166,7 @@ export type User = {
   lastConnection?: Maybe<Scalars['DateTime']['output']>;
   lastname: Scalars['String']['output'];
   latitude?: Maybe<Scalars['Float']['output']>;
+  locationConsent: Scalars['Boolean']['output'];
   longitude?: Maybe<Scalars['Float']['output']>;
   photos: Array<Scalars['String']['output']>;
   preference: Scalars['String']['output'];
@@ -170,6 +195,7 @@ export type RegisterMutationVariables = Exact<{
   firstname: string;
   lastname: string;
   password: string;
+  gdprConsent: boolean;
 }>;
 
 
@@ -189,12 +215,16 @@ export type ExploreProfilesQueryVariables = Exact<{
   fameMax?: number | null | undefined;
   distanceMax?: number | null | undefined;
   tags?: Array<string> | string | null | undefined;
+  commonTagsMin?: number | null | undefined;
+  searchLat?: number | null | undefined;
+  searchLng?: number | null | undefined;
+  searchCity?: string | null | undefined;
   sortBy?: string | null | undefined;
   sortOrder?: string | null | undefined;
 }>;
 
 
-export type ExploreProfilesQuery = { exploreProfilesCount: number, exploreProfiles: Array<{ id: string, firstname: string, lastname: string, fameRating: number | null, latitude: number | null, longitude: number | null, tags: Array<string> | null, photos: Array<string> | null }> };
+export type ExploreProfilesQuery = { exploreProfilesCount: number, exploreProfiles: Array<{ id: string, firstname: string, lastname: string, age: number, gender: string | null, fameRating: number, distanceKm: number | null, city: string | null, commonTagsCount: number, tags: Array<string>, photos: Array<string> }> };
 
 export type UpdateProfileMutationVariables = Exact<{
   firstname: string;
@@ -215,7 +245,7 @@ export type UpdateProfileMutation = { updateProfile: { message: string, user: { 
 export type MeQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type MeQuery = { me: { id: number, username: string, email: string, firstname: string, lastname: string, age: number, fameRating: number, gender: string | null, preference: string, biography: string | null, tags: Array<string>, photos: Array<string>, latitude: number | null, longitude: number | null } | null };
+export type MeQuery = { me: { id: number, username: string, email: string, firstname: string, lastname: string, age: number, fameRating: number, gender: string | null, preference: string, biography: string | null, tags: Array<string>, photos: Array<string>, latitude: number | null, longitude: number | null, city: string | null, gdprConsent: boolean, locationConsent: boolean } | null };
 
 export type RequestPasswordResetMutationVariables = Exact<{
   email: string;
@@ -242,7 +272,21 @@ export type ResetPasswordMutation = { resetPassword: string };
 export type UpdateLocationMutationVariables = Exact<{
   latitude: number;
   longitude: number;
+  city?: string | null | undefined;
+  locationConsent: boolean;
 }>;
 
 
-export type UpdateLocationMutation = { updateLocation: { id: number, latitude: number | null, longitude: number | null } };
+export type UpdateLocationMutation = { updateLocation: { id: number, latitude: number | null, longitude: number | null, city: string | null, locationConsent: boolean, fameRating: number } };
+
+export type ClearLocationMutationVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ClearLocationMutation = { clearLocation: { id: number, latitude: number | null, longitude: number | null, city: string | null, locationConsent: boolean, fameRating: number } };
+
+export type UpdateGdprConsentMutationVariables = Exact<{
+  consent: boolean;
+}>;
+
+
+export type UpdateGdprConsentMutation = { updateGdprConsent: { id: number, gdprConsent: boolean } };
