@@ -59,6 +59,8 @@ export type ExploreProfileNode = {
   gender?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
   lastname: Scalars['String']['output'];
+  latitude?: Maybe<Scalars['Float']['output']>;
+  longitude?: Maybe<Scalars['Float']['output']>;
   photos: Array<Scalars['String']['output']>;
   tags: Array<Scalars['String']['output']>;
 };
@@ -424,7 +426,7 @@ export type ExploreProfilesQueryVariables = Exact<{
 }>;
 
 
-export type ExploreProfilesQuery = { exploreProfilesCount: number, exploreProfiles: Array<{ id: string, firstname: string, lastname: string, age: number, gender: string | null, fameRating: number, distanceKm: number | null, city: string | null, commonTagsCount: number, tags: Array<string>, photos: Array<string> }> };
+export type ExploreProfilesQuery = { exploreProfilesCount: number, exploreProfiles: Array<{ id: string, firstname: string, lastname: string, age: number, gender: string | null, fameRating: number, distanceKm: number | null, city: string | null, commonTagsCount: number, tags: Array<string>, photos: Array<string>, latitude: number | null, longitude: number | null }> };
 
 export type UpdateProfileMutationVariables = Exact<{
   firstname: string;
