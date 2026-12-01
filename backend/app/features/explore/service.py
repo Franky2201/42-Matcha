@@ -23,6 +23,8 @@ def get_explore_profiles(
             commonTagsCount=int(r.get("common_tags_count") or 0),
             tags=r.get("tags") or [],
             photos=r.get("photos") or [],
+            latitude=r.get("latitude"),
+            longitude=r.get("longitude"),
         )
         for r in records
     ]

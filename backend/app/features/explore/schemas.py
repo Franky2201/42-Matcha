@@ -14,3 +14,5 @@ class ExploreProfileNode:
     commonTagsCount: int
     tags: list[str]
     photos: list[str]
+    latitude: float | None
+    longitude: float | None
