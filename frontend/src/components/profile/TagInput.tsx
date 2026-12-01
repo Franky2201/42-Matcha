@@ -35,7 +35,7 @@ export function TagInput() {
 				onChange={(e) => setInputValue(e.target.value)}
 				onKeyDown={handleKeyDown}
 				placeholder="Appuyez sur Entrée pour ajouter (ex: vegan)"
-				className="block w-full rounded-xl border border-white/40 bg-white/50 px-4 py-3 font-medium text-neutral-800 backdrop-blur-sm transition focus:border-primary focus:bg-white focus:outline-hidden"
+				className="block h-14 w-full rounded-2xl border border-neutral-200 bg-neutral-50/40 px-5 text-base font-medium text-neutral-900 placeholder-neutral-400 transition-all duration-200 hover:border-neutral-300 focus:border-primary focus:bg-white focus:outline-hidden focus:ring-4 focus:ring-primary/10"
 			/>
 			{errors.tags && <p className="mt-1 text-sm font-medium text-red-500">{errors.tags}</p>}
 		</div>

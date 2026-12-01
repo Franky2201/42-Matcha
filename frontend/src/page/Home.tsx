@@ -1,4 +1,4 @@
-import { Link, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@apollo/client/react';
 import { useAuth } from '../hooks/useAuth';
 import { Header } from '../components/Header';
@@ -6,6 +6,7 @@ import { Footer } from '../components/Footer';
 import { FilterSection } from '../components/home/Filter';
 import { ProfileGrid } from '../components/home/ProfileGrid';
 import { MapView } from '../components/home/MapView';
+import { LocationRequiredGate } from '../components/home/LocationRequiredGate';
 import { useUser } from '../context/UserContext';
 import { FilterProvider, useFilter } from '../context/FilterContext';
 import { EXPLORE_PROFILES_QUERY, type ExploreProfileNode } from '../services/explore';
@@ -20,6 +21,12 @@ function HomeContent() {
 	const { user } = useUser();
 	const { filters, currentPage, setCurrentPage } = useFilter();
 	const [acceptGdpr, { loading: acceptingGdpr }] = useMutation(UPDATE_GDPR_CONSENT_MUTATION);
+
+	const hasLocation =
+		user?.latitude !== null &&
+		user?.latitude !== undefined &&
+		user?.longitude !== null &&
+		user?.longitude !== undefined;
 
 	const { data, loading, error } = useQuery(EXPLORE_PROFILES_QUERY, {
 		variables: {
@@ -38,7 +45,7 @@ function HomeContent() {
 			sortBy: filters.sortBy,
 			sortOrder: filters.sortOrder,
 		},
-		skip: !isAuthenticated || !user,
+		skip: !isAuthenticated || !user || !hasLocation,
 		fetchPolicy: 'cache-and-network',
 	});
 
@@ -69,9 +76,6 @@ function HomeContent() {
 		longitude: p.longitude,
 	}));
 
-	const needsProfileCompletion =
-		!user.gender || (user.latitude === null && user.longitude === null);
-
 	return (
 		<div className="relative z-10 flex min-h-screen flex-col bg-zinc-100">
 			<Header />
@@ -93,65 +97,58 @@ function HomeContent() {
 					</div>
 				)}
 
-				{needsProfileCompletion && (
-					<div className="mb-4 flex flex-col items-start justify-between gap-3 rounded-2xl border border-amber-300/60 bg-amber-50/90 p-4 text-sm text-amber-900 sm:flex-row sm:items-center">
-						<p>
-							Complétez votre genre et votre localisation pour affiner les suggestions de proximité (orientation actuelle par défaut : <strong>bisexuel / tous</strong>).
-						</p>
-						<Link
-							to="/profile"
-							className="shrink-0 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-amber-700"
-						>
-							Compléter mon profil
-						</Link>
-					</div>
-				)}
+				{!hasLocation ? (
+					<LocationRequiredGate initialConsent={user.locationConsent} />
+				) : (
+					<>
+						<FilterSection />
 
-				<FilterSection />
-
-				<div className="my-4 flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
-					<div className="text-xs font-semibold text-neutral-600">
-						<span>
-							{totalCount} profil{totalCount > 1 ? 's' : ''} trouvé{totalCount > 1 ? 's' : ''}
-						</span>
-						{filters.searchCity && (
-							<span className="ml-2">| Zone recherchée : {filters.searchCity}</span>
-						)}
-					</div>
-				</div>
-
-				{error && (
-					<div className="mb-4 rounded-xl bg-red-100 p-4 text-center font-bold text-red-600">
-						Erreur de chargement: {error.message}
-					</div>
-				)}
-
-				<div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-					<div className="z-0 h-[450px] w-full overflow-hidden rounded-2xl border border-white/50 shadow-sm lg:sticky lg:top-24 lg:h-[calc(100vh-160px)] lg:flex-1">
-						<MapView
-							profiles={gridProfiles}
-							userLat={user.latitude}
-							userLng={user.longitude}
-						/>
-					</div>
-
-					<div className="w-full lg:w-[400px] xl:w-[480px] lg:h-[calc(100vh-160px)] lg:overflow-y-auto lg:pr-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-neutral-300 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-1.5">
-						{loading && gridProfiles.length === 0 ? (
-							<div className="flex h-40 items-center justify-center font-bold text-neutral-500">
-								Chargement des profils...
+						<div className="my-4 flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
+							<div className="text-xs font-semibold text-neutral-600">
+								<span>
+									{totalCount} profil{totalCount > 1 ? 's' : ''} trouvé{totalCount > 1 ? 's' : ''}
+								</span>
+								{filters.searchCity && (
+									<span className="ml-2">| Zone recherchée : {filters.searchCity}</span>
+								)}
 							</div>
-						) : (
-							<ProfileGrid
-								profiles={gridProfiles}
-								userTags={user.tags}
-								currentPage={currentPage}
-								totalPages={totalPages}
-								isLoading={loading}
-								onPageChange={setCurrentPage}
-							/>
+						</div>
+
+						{error && (
+							<div className="mb-4 rounded-xl bg-red-100 p-4 text-center font-bold text-red-600">
+								Erreur de chargement: {error.message}
+							</div>
 						)}
-					</div>
-				</div>
+
+						<div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+							<div className="z-0 h-[450px] w-full overflow-hidden rounded-2xl border border-white/50 shadow-sm lg:sticky lg:top-24 lg:h-[calc(100vh-160px)] lg:flex-1">
+								<MapView
+									key={`${user.latitude}-${user.longitude}`}
+									profiles={gridProfiles}
+									userLat={user.latitude}
+									userLng={user.longitude}
+								/>
+							</div>
+
+							<div className="w-full lg:w-[400px] xl:w-[480px] lg:h-[calc(100vh-160px)] lg:overflow-y-auto lg:pr-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-neutral-300 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-1.5">
+								{loading && gridProfiles.length === 0 ? (
+									<div className="flex h-40 items-center justify-center font-bold text-neutral-500">
+										Chargement des profils...
+									</div>
+								) : (
+									<ProfileGrid
+										profiles={gridProfiles}
+										userTags={user.tags}
+										currentPage={currentPage}
+										totalPages={totalPages}
+										isLoading={loading}
+										onPageChange={setCurrentPage}
+									/>
+								)}
+							</div>
+						</div>
+					</>
+				)}
 			</main>
 
 			<Footer />

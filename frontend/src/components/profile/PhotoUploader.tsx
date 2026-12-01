@@ -37,7 +37,7 @@ export function PhotoUploader() {
 						: (photo ? getImageUrl(photo) : null);
 
 					return (
-						<div key={index} className="relative aspect-[3/4] overflow-hidden rounded-xl border-2 border-dashed border-white/60 bg-white/40 transition hover:bg-white/60">
+						<div key={index} className="relative aspect-[3/4] overflow-hidden rounded-2xl border-2 border-dashed border-neutral-200 bg-neutral-50/60 transition hover:border-primary/40 hover:bg-primary/[0.02]">
 							{previewUrl ? (
 								<>
 									<img src={previewUrl} alt={`Photo ${index + 1}`} className="h-full w-full object-cover" />
