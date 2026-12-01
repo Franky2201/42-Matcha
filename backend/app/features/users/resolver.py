@@ -3,7 +3,7 @@ from strawberry.types import Info
 
 from app.core.security import verify_email_token
 from app.features.users.repository import verify_user_in_db
-from app.features.users.schemas import User, UserPayload
+from app.features.users.schemas import StepValidationPayload, User, UserPayload
 from app.features.users.service import (
     get_me,
     process_clear_location,
@@ -13,11 +13,39 @@ from app.features.users.service import (
     process_update_location,
     process_update_profile,
     register_user,
+    validate_register_step,
 )
 
 
 @strawberry.type
 class UserMutation:
+    @strawberry.mutation
+    def validate_register_step(
+        self,
+        info: Info,
+        step: int,
+        email: str | None = None,
+        password: str | None = None,
+        firstname: str | None = None,
+        lastname: str | None = None,
+        username: str | None = None,
+        gender: str | None = None,
+        preference: str | None = None,
+        gdpr_consent: bool | None = None,
+    ) -> StepValidationPayload:
+        return validate_register_step(
+            pool=info.context.db_pool,
+            step=step,
+            email=email,
+            password=password,
+            firstname=firstname,
+            lastname=lastname,
+            username=username,
+            gender=gender,
+            preference=preference,
+            gdpr_consent=gdpr_consent,
+        )
+
     @strawberry.mutation
     def register(
         self,
@@ -27,6 +55,8 @@ class UserMutation:
         firstname: str,
         lastname: str,
         password: str,
+        gender: str,
+        preference: str,
         gdpr_consent: bool = False,
     ) -> UserPayload:
         return register_user(
@@ -36,6 +66,8 @@ class UserMutation:
             firstname,
             lastname,
             password,
+            gender,
+            preference,
             gdpr_consent,
         )
 
