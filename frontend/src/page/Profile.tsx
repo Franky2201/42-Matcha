@@ -1,97 +1,100 @@
-import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
-import { useUser } from '../context/UserContext';
-import { Header } from '../components/Header';
+import { LayoutDashboard, LogOut, UserPen } from 'lucide-react';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { Footer } from '../components/Footer';
-import { ProfileProvider } from '../context/ProfileContext';
+import { Header } from '../components/Header';
 import { ProfileForm } from '../components/profile/ProfileForm';
-import { LocationSettings } from '../components/profile/LocationSettings';
 import { SocialDashboard } from '../components/profile/SocialDashboard';
+import { PrimaryButton, SecondaryButton } from '../components/ui/Button';
+import { ProfileProvider } from '../context/ProfileContext';
+import { useUser } from '../context/UserContext';
+import { useAuth } from '../hooks/useAuth';
 
 export default function ProfilePage() {
 	const { isAuthenticated, logout } = useAuth();
 	const { user } = useUser();
-	const [activeTab, setActiveTab] = useState<'view' | 'edit'>('view');
+	const [searchParams, setSearchParams] = useSearchParams();
 
 	if (!isAuthenticated) return <Navigate to="/login" replace />;
 	if (!user) return null;
 
+	const activeTab: 'view' | 'edit' =
+		searchParams.get('tab') === 'edit' ? 'edit' : 'view';
+
+	const setActiveTab = (tab: 'view' | 'edit') => {
+		setSearchParams(tab === 'edit' ? { tab: 'edit' } : {});
+	};
+
+	const ViewTabButton = activeTab === 'view' ? PrimaryButton : SecondaryButton;
+	const EditTabButton = activeTab === 'edit' ? PrimaryButton : SecondaryButton;
+
 	return (
-		<div className="relative z-10 flex min-h-screen flex-col bg-zinc-200">
+		<div className="relative z-10 flex min-h-screen flex-col bg-zinc-100 text-neutral-900">
 			<Header />
 
 			<main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 md:px-8">
 				<div className="flex flex-col gap-8 md:flex-row md:items-start">
-
 					<aside className="flex w-full flex-col gap-6 md:sticky md:top-24 md:w-1/3">
-						<div className="flex flex-col items-center rounded-3xl border border-white/50 bg-white/60 px-6 py-8 shadow-xl backdrop-blur-2xl">
+						<div className="flex flex-col items-center rounded-3xl border border-neutral-200/80 bg-white px-6 py-8 shadow-xs">
 							<img
 								src={user.avatarUrl}
 								alt={user.username}
-								className="mb-4 h-32 w-32 rounded-full border-4 border-white object-cover shadow-md"
+								className="mb-4 h-32 w-32 rounded-full border-4 border-neutral-100 object-cover shadow-sm"
 							/>
-							<h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+							<h1 className="text-center text-2xl font-bold tracking-tight text-neutral-900">
 								{user.firstname} {user.lastname}
 							</h1>
 							<p className="text-sm font-medium text-neutral-500">@{user.username}</p>
 
-							<div className="mt-4 flex items-center justify-center gap-2 rounded-full bg-amber-100 px-4 py-1.5 text-amber-700">
+							<div className="mt-4 flex items-center justify-center gap-2 rounded-full bg-amber-50 px-4 py-1.5 text-amber-700 ring-1 ring-amber-200/70">
 								<span className="font-bold">⭐ {user.rating.toFixed(1)}</span>
 								<span className="text-xs font-medium">Score de popularité</span>
 							</div>
 
-							<nav className="mt-8 flex w-full flex-col gap-2">
-								<button
+							<nav className="mt-8 flex w-full flex-col gap-3">
+								<ViewTabButton
+									fullWidth
 									onClick={() => setActiveTab('view')}
-									className={`rounded-xl px-4 py-3 text-left font-medium transition ${activeTab === 'view' ? 'bg-primary text-white' : 'bg-white/50 text-neutral-700 hover:bg-white/80'}`}
+									leftIcon={<LayoutDashboard className="h-4 w-4" />}
+									className="justify-start"
 								>
 									Tableau de bord
-								</button>
-								<button
+								</ViewTabButton>
+
+								<EditTabButton
+									fullWidth
 									onClick={() => setActiveTab('edit')}
-									className={`rounded-xl px-4 py-3 text-left font-medium transition ${activeTab === 'edit' ? 'bg-primary text-white' : 'bg-white/50 text-neutral-700 hover:bg-white/80'}`}
+									leftIcon={<UserPen className="h-4 w-4" />}
+									className="justify-start"
 								>
 									Modifier le profil
-								</button>
-								<button
+								</EditTabButton>
+
+								<SecondaryButton
+									fullWidth
 									onClick={logout}
-									className="mt-4 inline-flex items-center gap-3 rounded-xl bg-red-100 px-4 py-3 font-medium text-red-600 transition hover:bg-red-200"
+									leftIcon={<LogOut className="h-4 w-4" />}
+									className="mt-3 justify-start border-red-200 text-red-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700"
 								>
-									<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-										<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-										<polyline points="16 17 21 12 16 7"></polyline>
-										<line x1="21" y1="12" x2="9" y2="12"></line>
-									</svg>
 									Se déconnecter
-								</button>
+								</SecondaryButton>
 							</nav>
 						</div>
 					</aside>
 
-					<section className="flex flex-1 flex-col gap-8 rounded-3xl border border-white/50 bg-white/60 p-6 shadow-xl backdrop-blur-2xl sm:p-10">
+					<section className="flex flex-1 flex-col gap-8 rounded-3xl border border-neutral-200/80 bg-white p-6 shadow-xs sm:p-10">
 						<div>
 							<h2 className="text-2xl font-bold text-neutral-900">
 								{activeTab === 'view' ? 'Tableau de bord' : 'Édition du profil'}
 							</h2>
-							<p className="text-neutral-600">
+							<p className="mt-1 text-sm font-normal text-neutral-500 sm:text-base">
 								{activeTab === 'view'
-									? 'Aperçu de votre activité et paramètres de localisation.'
-									: 'Mettez à jour vos informations pour optimiser vos matchs.'}
+									? 'Aperçu complet de vos visites, likes et connexions.'
+									: 'Mettez à jour vos informations et votre localisation pour optimiser vos matchs.'}
 							</p>
 						</div>
 
 						{activeTab === 'view' ? (
-							<>
-								<SocialDashboard />
-								<div className="rounded-2xl border border-white/40 bg-white/50 p-6 backdrop-blur-sm">
-									<h3 className="mb-2 text-lg font-semibold text-neutral-800">Localisation</h3>
-									<p className="mb-4 text-sm text-neutral-600">
-										Votre positionnement est requis pour le système de matching. Vous pouvez utiliser le GPS ou définir votre ville manuellement.
-									</p>
-									<LocationSettings />
-								</div>
-							</>
+							<SocialDashboard />
 						) : (
 							<ProfileProvider>
 								<ProfileForm />
