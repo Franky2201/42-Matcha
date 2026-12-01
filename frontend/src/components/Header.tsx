@@ -1,9 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Sparkles } from 'lucide-react';
 import { useUser } from '../context/UserContext';
 import { useAuth } from '../hooks/useAuth';
 import { useRealtime } from '../context/RealtimeContext';
 import { getImageUrl } from '../utils/getImage';
+
+function getNotificationHref(type: string, actorId: string): string {
+	if (type === 'complete_profile') return '/profile?tab=edit';
+	if (type === 'message') return `/chat/${actorId}`;
+	return `/profile/${actorId}`;
+}
 
 export function Header() {
 	const { user } = useUser();
@@ -125,17 +132,23 @@ export function Header() {
 										{notifications.map((n) => (
 											<Link
 												key={n.id}
-												to={n.type === 'message' ? `/chat/${n.actorId}` : `/profile/${n.actorId}`}
+												to={getNotificationHref(n.type, n.actorId)}
 												onClick={() => void handleNotificationClick(n.id, n.isRead)}
 												className={`flex items-center gap-2.5 rounded-xl p-2 text-xs transition hover:bg-neutral-100 ${
 													!n.isRead ? 'bg-primary/10' : ''
 												}`}
 											>
-												<img
-													src={getImageUrl(n.actorAvatar, n.actorName)}
-													alt={n.actorName}
-													className="h-8 w-8 shrink-0 rounded-full object-cover"
-												/>
+												{n.type === 'complete_profile' ? (
+													<div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+														<Sparkles className="h-4 w-4" />
+													</div>
+												) : (
+													<img
+														src={getImageUrl(n.actorAvatar, n.actorName)}
+														alt={n.actorName}
+														className="h-8 w-8 shrink-0 rounded-full object-cover"
+													/>
+												)}
 												<div className="min-w-0 flex-1">
 													<p className={`${!n.isRead ? 'font-bold' : 'font-medium'} text-neutral-800`}>
 														{n.message}
