@@ -17,6 +17,8 @@ def create_user_in_db(
     firstname: str,
     lastname: str,
     password_hash: str,
+    gender: str,
+    preference: str,
     gdpr_consent: bool = False,
 ) -> dict | None:
     query = f"""
@@ -26,13 +28,15 @@ def create_user_in_db(
             firstname,
             lastname,
             password_hash,
+            gender,
+            preference,
             gdpr_consent,
             gdpr_consent_at,
             tags,
             photos
         )
         VALUES (
-            %s, %s, %s, %s, %s, %s,
+            %s, %s, %s, %s, %s, %s::user_gender, %s::user_preference, %s,
             CASE WHEN %s THEN NOW() ELSE NULL END,
             '{{}}', '{{}}'
         )
@@ -50,6 +54,8 @@ def create_user_in_db(
                         firstname,
                         lastname,
                         password_hash,
+                        gender,
+                        preference,
                         gdpr_consent,
                         gdpr_consent,
                     ),
@@ -118,7 +124,10 @@ def touch_user_activity(pool, user_id: int) -> None:
 
 
 def verify_user_in_db(pool, email: str) -> bool:
-    query = "UPDATE users SET is_verified = TRUE WHERE email = %s RETURNING id;"
+    query = (
+        "UPDATE users SET is_verified = TRUE "
+        "WHERE LOWER(email) = LOWER(%s) RETURNING id;"
+    )
     conn = pool.getconn()
     try:
         with conn.cursor() as cur:
@@ -131,7 +140,7 @@ def verify_user_in_db(pool, email: str) -> bool:
 
 
 def check_user_exists_by_email(pool, email: str) -> bool:
-    query = "SELECT id FROM users WHERE email = %s;"
+    query = "SELECT id FROM users WHERE LOWER(email) = LOWER(%s);"
     conn = pool.getconn()
     try:
         with conn.cursor() as cur:
@@ -142,8 +151,23 @@ def check_user_exists_by_email(pool, email: str) -> bool:
         pool.putconn(conn)
 
 
+def check_user_exists_by_username(pool, username: str) -> bool:
+    query = "SELECT id FROM users WHERE LOWER(username) = LOWER(%s);"
+    conn = pool.getconn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(query, (username,))
+            record = cur.fetchone()
+            return bool(record)
+    finally:
+        pool.putconn(conn)
+
+
 def update_user_password(pool, email: str, new_password_hash: str) -> bool:
-    query = "UPDATE users SET password_hash = %s WHERE email = %s RETURNING id;"
+    query = (
+        "UPDATE users SET password_hash = %s "
+        "WHERE LOWER(email) = LOWER(%s) RETURNING id;"
+    )
     conn = pool.getconn()
     try:
         with conn.cursor() as cur:

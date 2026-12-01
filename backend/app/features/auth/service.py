@@ -7,7 +7,8 @@ from psycopg2.extras import RealDictCursor
 from app.core.security import create_access_token, verify_password
 from app.features.auth.repository import get_user_password_hash
 from app.features.auth.schemas import AuthPayload
-from app.features.users.repository import set_user_online_status
+from app.features.users.repository import get_user_by_id, set_user_online_status
+from app.features.users.service import ensure_profile_completion_notification
 
 
 def authenticate_user(pool, username: str, password: str) -> tuple[any, str | None]:
@@ -17,6 +18,9 @@ def authenticate_user(pool, username: str, password: str) -> tuple[any, str | No
         return AuthPayload(token=None, message="Identifiants invalides"), None
 
     set_user_online_status(pool, user["id"], True)
+    full_user = get_user_by_id(pool, user["id"])
+    if full_user:
+        ensure_profile_completion_notification(pool, full_user)
     token = create_access_token(subject=user["id"])
     return AuthPayload(token=None, message="Connexion réussie"), token
 
@@ -85,7 +89,9 @@ def process_oauth_user(
                     cur.execute(update_query, (oauth_id, record["id"]))
                     record = cur.fetchone()
                     conn.commit()
-                return dict(record)
+                result = dict(record)
+                ensure_profile_completion_notification(pool, result, is_oauth=True)
+                return result
 
             username = base_username
             while True:
@@ -114,6 +120,8 @@ def process_oauth_user(
             )
             new_record = cur.fetchone()
             conn.commit()
-            return dict(new_record)
+            result = dict(new_record)
+            ensure_profile_completion_notification(pool, result, is_oauth=True)
+            return result
     finally:
         pool.putconn(conn)

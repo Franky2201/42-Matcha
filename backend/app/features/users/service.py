@@ -14,9 +14,14 @@ from app.core.security import (
     get_password_hash,
     verify_password_reset_token,
 )
+from app.features.social.repository import (
+    create_profile_completion_notification_if_missing,
+    mark_profile_completion_notifications_read,
+)
 from app.features.users.popularity import recalculate_fame_rating
 from app.features.users.repository import (
     check_user_exists_by_email,
+    check_user_exists_by_username,
     clear_user_location_in_db,
     create_user_in_db,
     get_user_by_id,
@@ -26,10 +31,57 @@ from app.features.users.repository import (
     update_user_password,
     update_user_profile_in_db,
 )
-from app.features.users.schemas import User, UserPayload
+from app.features.users.schemas import (
+    FieldError,
+    StepValidationPayload,
+    User,
+    UserPayload,
+)
+from app.features.users.validators import (
+    FORBIDDEN_PASSWORDS,
+    PASSWORD_MAX_BYTES,
+    normalize_choice,
+    normalize_email,
+    normalize_name,
+    normalize_username,
+    validate_email,
+    validate_gdpr_consent,
+    validate_gender,
+    validate_name,
+    validate_password,
+    validate_preference,
+    validate_username,
+)
 
-FORBIDDEN_PASSWORDS = {"password", "admin", "qwerty", "123456", "welcome", "love"}
 UPLOAD_FOLDER = "uploads"
+
+
+def is_profile_incomplete(user_record: dict) -> bool:
+    return (
+        not user_record.get("gender")
+        or not (user_record.get("biography") or "").strip()
+        or not (user_record.get("tags") or [])
+        or not (user_record.get("photos") or [])
+        or not bool(user_record.get("gdpr_consent", False))
+    )
+
+
+def ensure_profile_completion_notification(
+    pool, user_record: dict, is_oauth: bool = False
+) -> None:
+    if not user_record or not is_profile_incomplete(user_record):
+        return
+    if is_oauth or not user_record.get("gender"):
+        message = (
+            "Bienvenue sur Matcha ! Complétez votre profil (genre, "
+            "préférences, bio, centres d'intérêt et photos) pour commencer à matcher."
+        )
+    else:
+        message = (
+            "Complétez votre profil (bio, centres d'intérêt et photos) "
+            "pour optimiser vos rencontres sur Matcha."
+        )
+    create_profile_completion_notification_if_missing(pool, user_record["id"], message)
 
 
 def _build_user(user_record: dict) -> User:
@@ -43,6 +95,106 @@ def _build_user(user_record: dict) -> User:
     )
 
 
+def _validate_step_1(pool, email: str | None, password: str | None) -> list[FieldError]:
+    errors: list[FieldError] = []
+    email_error = validate_email(email)
+    if email_error:
+        errors.append(FieldError(field="email", message=email_error))
+    elif check_user_exists_by_email(pool, normalize_email(email)):
+        errors.append(
+            FieldError(
+                field="email",
+                message="Cette adresse email est déjà utilisée.",
+            )
+        )
+
+    password_error = validate_password(password)
+    if password_error:
+        errors.append(FieldError(field="password", message=password_error))
+    return errors
+
+
+def _validate_step_2(
+    pool,
+    firstname: str | None,
+    lastname: str | None,
+    username: str | None,
+) -> list[FieldError]:
+    errors: list[FieldError] = []
+    firstname_error = validate_name(firstname, "prénom")
+    if firstname_error:
+        errors.append(FieldError(field="firstname", message=firstname_error))
+
+    lastname_error = validate_name(lastname, "nom")
+    if lastname_error:
+        errors.append(FieldError(field="lastname", message=lastname_error))
+
+    username_error = validate_username(username)
+    if username_error:
+        errors.append(FieldError(field="username", message=username_error))
+    elif check_user_exists_by_username(pool, normalize_username(username)):
+        errors.append(
+            FieldError(
+                field="username",
+                message="Ce nom d'utilisateur est déjà utilisé.",
+            )
+        )
+    return errors
+
+
+def _validate_step_3(
+    gender: str | None,
+    preference: str | None,
+    gdpr_consent: bool | None,
+) -> list[FieldError]:
+    errors: list[FieldError] = []
+    gender_error = validate_gender(gender)
+    if gender_error:
+        errors.append(FieldError(field="gender", message=gender_error))
+
+    preference_error = validate_preference(preference)
+    if preference_error:
+        errors.append(FieldError(field="preference", message=preference_error))
+
+    gdpr_error = validate_gdpr_consent(gdpr_consent)
+    if gdpr_error:
+        errors.append(FieldError(field="gdprConsent", message=gdpr_error))
+    return errors
+
+
+def validate_register_step(
+    pool,
+    step: int,
+    email: str | None = None,
+    password: str | None = None,
+    firstname: str | None = None,
+    lastname: str | None = None,
+    username: str | None = None,
+    gender: str | None = None,
+    preference: str | None = None,
+    gdpr_consent: bool | None = None,
+) -> StepValidationPayload:
+    validators_by_step = {
+        1: lambda: _validate_step_1(pool, email, password),
+        2: lambda: _validate_step_2(pool, firstname, lastname, username),
+        3: lambda: _validate_step_3(gender, preference, gdpr_consent),
+    }
+    validator = validators_by_step.get(step)
+    if not validator:
+        return StepValidationPayload(
+            valid=False,
+            message="Étape d'inscription invalide.",
+            errors=[],
+        )
+
+    errors = validator()
+    return StepValidationPayload(
+        valid=len(errors) == 0,
+        message=errors[0].message if errors else None,
+        errors=errors,
+    )
+
+
 def register_user(
     pool,
     email: str,
@@ -50,38 +202,57 @@ def register_user(
     firstname: str,
     lastname: str,
     password: str,
+    gender: str = "",
+    preference: str = "",
     gdpr_consent: bool = False,
 ) -> UserPayload:
-    if not gdpr_consent:
+    errors = [
+        *_validate_step_1(pool, email, password),
+        *_validate_step_2(pool, firstname, lastname, username),
+        *_validate_step_3(gender, preference, gdpr_consent),
+    ]
+    if errors:
         return UserPayload(
             user=None,
-            message=(
-                "Vous devez accepter le traitement de vos données (RGPD) "
-                "pour vous inscrire."
-            ),
+            message=errors[0].message,
+            errors=errors,
         )
 
-    if len(password) < 8 or any(
-        word in password.lower() for word in FORBIDDEN_PASSWORDS
-    ):
-        return UserPayload(
-            user=None, message="Password contains common English words or is too short."
-        )
+    clean_email = normalize_email(email)
+    clean_username = normalize_username(username)
+    clean_firstname = normalize_name(firstname)
+    clean_lastname = normalize_name(lastname)
+    clean_gender = normalize_choice(gender)
+    clean_preference = normalize_choice(preference)
 
     password_hash = get_password_hash(password)
     user_record = create_user_in_db(
-        pool, email, username, firstname, lastname, password_hash, gdpr_consent
+        pool,
+        clean_email,
+        clean_username,
+        clean_firstname,
+        clean_lastname,
+        password_hash,
+        clean_gender,
+        clean_preference,
+        gdpr_consent,
     )
 
     if not user_record:
-        return UserPayload(user=None, message="Username or email already exists.")
+        return UserPayload(
+            user=None,
+            message="Ce nom d'utilisateur ou cette adresse email est déjà utilisé.",
+            errors=[],
+        )
 
-    token = create_email_verification_token(email)
-    send_verification_email(email, token)
+    token = create_email_verification_token(clean_email)
+    send_verification_email(clean_email, token)
+    ensure_profile_completion_notification(pool, user_record)
 
     return UserPayload(
         user=_build_user(user_record),
-        message="Registration successful. Please check your emails.",
+        message="Inscription réussie. Veuillez vérifier votre boîte mail.",
+        errors=[],
     )
 
 
@@ -113,10 +284,12 @@ def process_password_reset(pool, token: str, new_password: str) -> str:
     if not email:
         return "Le lien de réinitialisation est invalide ou a expiré."
 
-    if len(new_password) < 8 or any(
-        word in new_password.lower() for word in FORBIDDEN_PASSWORDS
+    if (
+        len(new_password) < 8
+        or len(new_password.encode("utf-8")) > PASSWORD_MAX_BYTES
+        or any(word in new_password.lower() for word in FORBIDDEN_PASSWORDS)
     ):
-        return "Le mot de passe est trop faible ou contient un mot courant."
+        return "Le mot de passe est trop faible, trop long ou contient un mot courant."
 
     new_password_hash = get_password_hash(new_password)
     success = update_user_password(pool, email, new_password_hash)
@@ -207,6 +380,8 @@ def process_update_profile(
 
     recalculate_fame_rating(pool, user_id)
     refreshed = get_user_by_id(pool, user_id) or user_record
+    if not is_profile_incomplete(refreshed):
+        mark_profile_completion_notifications_read(pool, user_id)
     return _build_user(refreshed)
 
 
@@ -240,6 +415,8 @@ def process_update_location(
 
     recalculate_fame_rating(pool, user_id)
     refreshed = get_user_by_id(pool, user_id) or user_record
+    if not is_profile_incomplete(refreshed):
+        mark_profile_completion_notifications_read(pool, user_id)
     return _build_user(refreshed)
 
 
@@ -254,6 +431,8 @@ def process_clear_location(pool, request: Request) -> User:
 
     recalculate_fame_rating(pool, user_id)
     refreshed = get_user_by_id(pool, user_id) or user_record
+    if not is_profile_incomplete(refreshed):
+        mark_profile_completion_notifications_read(pool, user_id)
     return _build_user(refreshed)
 
 
@@ -265,5 +444,8 @@ def process_update_gdpr_consent(pool, request: Request, consent: bool) -> User:
     user_record = update_gdpr_consent_in_db(pool, user_id, consent)
     if not user_record:
         raise Exception("User not found")
+
+    if not is_profile_incomplete(user_record):
+        mark_profile_completion_notifications_read(pool, user_id)
 
     return _build_user(user_record)

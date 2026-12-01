@@ -94,8 +94,8 @@ export function SocialDashboard() {
 	const blocked = data?.myBlockedUsers || [];
 
 	return (
-		<div className="grid gap-4 sm:grid-cols-2">
-			<div className="rounded-2xl border border-white/40 bg-white/50 p-6 backdrop-blur-sm">
+		<div className="grid gap-6 sm:grid-cols-2">
+			<div className="rounded-2xl border border-neutral-200/80 bg-neutral-50/60 p-6">
 				<div className="mb-3 flex flex-wrap items-center justify-between gap-2">
 					<h3 className="text-lg font-semibold text-neutral-800">Vues du profil</h3>
 					<div className="flex gap-1 rounded-lg bg-neutral-200/70 p-0.5 text-xs font-semibold">
@@ -130,7 +130,7 @@ export function SocialDashboard() {
 				)}
 			</div>
 
-			<div className="rounded-2xl border border-white/40 bg-white/50 p-6 backdrop-blur-sm">
+			<div className="rounded-2xl border border-neutral-200/80 bg-neutral-50/60 p-6">
 				<div className="mb-3 flex flex-wrap items-center justify-between gap-2">
 					<h3 className="text-lg font-semibold text-neutral-800">Likes & Connexions</h3>
 					<div className="flex flex-wrap gap-1 rounded-lg bg-neutral-200/70 p-0.5 text-xs font-semibold">

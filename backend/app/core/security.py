@@ -17,8 +17,12 @@ def get_password_hash(password: str) -> str:
     return hashed.decode("utf-8")
 
 
-def verify_password(plain_password: str, hashed_password: str) -> bool:
+def verify_password(plain_password: str, hashed_password: str | None) -> bool:
+    if not plain_password or not hashed_password:
+        return False
     pwd_bytes = plain_password.encode("utf-8")
+    if len(pwd_bytes) > 72:
+        return False
     hashed_bytes = hashed_password.encode("utf-8")
     return bcrypt.checkpw(pwd_bytes, hashed_bytes)
 

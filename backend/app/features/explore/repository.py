@@ -54,7 +54,6 @@ def build_explore_query_and_params(
     ]
     where_params: list = [user_id, user_id, user_id]
 
-    # Orientation & sexual preference filtering (bidirectional compatibility)
     if my_pref == "male":
         where_clauses.append("u.gender = 'male'")
     elif my_pref == "female":
@@ -174,7 +173,6 @@ def build_explore_query_and_params(
                 f"ORDER BY common_tags_count {sort_order}, fame_rating DESC, id ASC"
             )
     else:
-        # Score: geographic zone priority + shared tags + fame rating
         order_sql = """ORDER BY (
             CASE
                 WHEN distance_km IS NULL THEN 0.0
@@ -203,6 +201,8 @@ def build_explore_query_and_params(
                 u.gender::text AS gender,
                 COALESCE(u.fame_rating, 0.0)::float AS fame_rating,
                 u.city,
+                u.latitude,
+                u.longitude,
                 COALESCE(u.tags, '{{}}') AS tags,
                 COALESCE(u.photos, '{{}}') AS photos,
                 u.created_at,
@@ -214,7 +214,8 @@ def build_explore_query_and_params(
         )
         SELECT
             id, firstname, lastname, age, gender, fame_rating,
-            distance_km, city, common_tags_count, tags, photos
+            distance_km, city, common_tags_count, tags, photos,
+            latitude, longitude
         FROM candidates
         {order_sql}
         LIMIT %s OFFSET %s

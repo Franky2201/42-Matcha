@@ -12,6 +12,8 @@ export interface ExploreProfileNode {
 	commonTagsCount: number;
 	tags: string[];
 	photos: string[];
+	latitude?: number | null;
+	longitude?: number | null;
 }
 
 export interface ExploreQueryData {
@@ -92,6 +94,8 @@ export const EXPLORE_PROFILES_QUERY: TypedDocumentNode<ExploreQueryData, Explore
 			commonTagsCount
 			tags
 			photos
+			latitude
+			longitude
 		}
 	}
 `;

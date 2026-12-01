@@ -31,6 +31,20 @@ class User:
 
 
 @strawberry.type
+class FieldError:
+    field: str
+    message: str
+
+
+@strawberry.type
+class StepValidationPayload:
+    valid: bool
+    message: str | None = None
+    errors: list[FieldError] = strawberry.field(default_factory=list)
+
+
+@strawberry.type
 class UserPayload:
     user: User | None
     message: str
+    errors: list[FieldError] = strawberry.field(default_factory=list)

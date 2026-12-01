@@ -1,23 +1,21 @@
-import { useEffect, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@apollo/client/react';
-import { useAuth } from '../hooks/useAuth';
-import { useUser } from '../context/UserContext';
-import { useRealtime } from '../context/RealtimeContext';
-import { Header } from '../components/Header';
+import { ArrowLeft, Ban, Flag, Heart, HeartOff, MessageCircle } from 'lucide-react';
 import { Footer } from '../components/Footer';
-import { getImageUrl } from '../utils/getImage';
+import { Header } from '../components/Header';
+import { PrimaryButton, SecondaryButton } from '../components/ui/Button';
+import { useUser } from '../context/UserContext';
+import { useAuth } from '../hooks/useAuth';
 import {
 	BLOCK_USER_MUTATION,
-	CHAT_MESSAGES_QUERY,
 	LIKE_USER_MUTATION,
-	MARK_MESSAGES_READ_MUTATION,
 	REPORT_USER_MUTATION,
-	SEND_MESSAGE_MUTATION,
 	UNBLOCK_USER_MUTATION,
 	UNLIKE_USER_MUTATION,
 	USER_PROFILE_QUERY,
 } from '../services/social';
+import { getImageUrl } from '../utils/getImage';
 
 function formatLastConnection(dateStr?: string | null): string {
 	if (!dateStr) return 'Dernière connexion inconnue';
@@ -43,15 +41,17 @@ function formatPreference(pref: string): string {
 
 export default function UserProfilePage() {
 	const { id } = useParams<{ id: string }>();
+	const navigate = useNavigate();
 	const { isAuthenticated } = useAuth();
 	const { user } = useUser();
-	const { refreshRealtime } = useRealtime();
 
 	const [selectedPhotoIdx, setSelectedPhotoIdx] = useState(0);
-	const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+	const [feedback, setFeedback] = useState<{
+		type: 'success' | 'error';
+		text: string;
+	} | null>(null);
 	const [showReportModal, setShowReportModal] = useState(false);
 	const [reportReason, setReportReason] = useState('Faux compte / Usurpation');
-	const [chatInput, setChatInput] = useState('');
 
 	const { data, loading, error } = useQuery(USER_PROFILE_QUERY, {
 		variables: { userId: id || '', recordVisit: true },
@@ -61,35 +61,11 @@ export default function UserProfilePage() {
 
 	const profile = data?.userProfile;
 
-	const {
-		data: chatData,
-		refetch: refetchChat,
-	} = useQuery(CHAT_MESSAGES_QUERY, {
-		variables: { userId: id || '' },
-		skip: !isAuthenticated || !id || !profile?.canChat,
-		pollInterval: profile?.canChat ? 2500 : 0,
-		fetchPolicy: 'network-only',
-	});
-
-	const [markMessagesRead] = useMutation(MARK_MESSAGES_READ_MUTATION);
-
-	const hasUnreadChat = (chatData?.chatMessages || []).some(
-		(m) => m.senderId === id && !m.isRead
-	);
-
-	useEffect(() => {
-		if (!id || !profile?.canChat || !hasUnreadChat) return;
-		void markMessagesRead({ variables: { userId: id } }).then(() => {
-			void refreshRealtime();
-		});
-	}, [id, profile?.canChat, hasUnreadChat, markMessagesRead, refreshRealtime]);
-
 	const [likeUser, { loading: liking }] = useMutation(LIKE_USER_MUTATION);
 	const [unlikeUser, { loading: unliking }] = useMutation(UNLIKE_USER_MUTATION);
 	const [blockUser, { loading: blocking }] = useMutation(BLOCK_USER_MUTATION);
 	const [unblockUser, { loading: unblocking }] = useMutation(UNBLOCK_USER_MUTATION);
 	const [reportUser, { loading: reporting }] = useMutation(REPORT_USER_MUTATION);
-	const [sendMessage, { loading: sendingMsg }] = useMutation(SEND_MESSAGE_MUTATION);
 
 	if (!isAuthenticated) return <Navigate to="/login" replace />;
 	if (!user) return null;
@@ -182,42 +158,30 @@ export default function UserProfilePage() {
 		}
 	};
 
-	const handleSendMessage = async (e: React.FormEvent) => {
-		e.preventDefault();
-		if (!chatInput.trim() || !profile?.canChat) return;
-		try {
-			await sendMessage({
-				variables: { userId: id, content: chatInput.trim() },
-			});
-			setChatInput('');
-			await refetchChat();
-		} catch (e) {
-			setFeedback({ type: 'error', text: (e as Error).message });
-		}
-	};
-
-	const photos = profile?.photos && profile.photos.length > 0 ? profile.photos : [undefined];
+	const photos =
+		profile?.photos && profile.photos.length > 0 ? profile.photos : [undefined];
 	const activePhotoUrl = getImageUrl(
 		photos[selectedPhotoIdx] || photos[0],
 		profile ? `${profile.firstname}+${profile.lastname}` : 'User'
 	);
 
 	return (
-		<div className="relative z-10 flex min-h-screen flex-col bg-zinc-200">
+		<div className="relative z-10 flex min-h-screen flex-col bg-neutral-50/70 bg-zinc-100">
 			<Header />
 
 			<main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 md:px-8">
 				<div className="mb-6 flex items-center justify-between">
 					<Link
 						to="/"
-						className="inline-flex items-center gap-2 rounded-xl bg-white/70 px-4 py-2 text-sm font-semibold text-neutral-800 shadow-xs transition hover:bg-white"
+						className="inline-flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm font-semibold text-neutral-700 shadow-xs transition hover:bg-neutral-50 hover:text-neutral-900"
 					>
-						← Retour aux profils
+						<ArrowLeft className="h-4 w-4" />
+						Retour aux profils
 					</Link>
 				</div>
 
 				{loading ? (
-					<div className="flex flex-1 items-center justify-center rounded-3xl border border-white/50 bg-white/60 p-12 font-bold text-neutral-500">
+					<div className="flex flex-1 items-center justify-center rounded-3xl border border-neutral-200/80 bg-white p-12 font-semibold text-neutral-500">
 						Chargement du profil...
 					</div>
 				) : error || !profile ? (
@@ -225,72 +189,61 @@ export default function UserProfilePage() {
 						{error ? error.message : 'Profil introuvable.'}
 					</div>
 				) : (
-					<div className="flex flex-col gap-8">
+					<div className="flex flex-col gap-6">
 						{feedback && (
 							<div
-								className={`rounded-2xl p-4 text-sm font-semibold ${
-									feedback.type === 'success'
+								role="status"
+								className={`rounded-2xl p-4 text-sm font-semibold ${feedback.type === 'success'
 										? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
 										: 'border border-red-200 bg-red-50 text-red-700'
-								}`}
+									}`}
 							>
 								{feedback.text}
 							</div>
 						)}
 
-						{/* Relationship status banners */}
 						{profile.isBlockedByMe ? (
-							<div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-red-300 bg-red-50 p-4 text-sm text-red-800 sm:flex-row sm:items-center">
+							<div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 sm:flex-row sm:items-center">
 								<span>
-									<strong>Profil bloqué :</strong> cet utilisateur n'apparaît plus dans vos recherches, ne génère plus de notifications et le chat est désactivé.
+									<strong>Profil bloqué :</strong> cet utilisateur n&apos;apparaît plus dans vos recherches et le chat est désactivé.
 								</span>
-								<button
-									type="button"
+								<SecondaryButton
 									onClick={handleUnblock}
-									disabled={unblocking}
-									className="shrink-0 cursor-pointer rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50"
+									isLoading={unblocking}
+									loadingText="Déblocage..."
+									className="h-10 shrink-0 rounded-xl border-red-300 px-4 text-xs text-red-700 hover:bg-red-100"
 								>
-									{unblocking ? 'Déblocage...' : 'Débloquer'}
-								</button>
+									Débloquer
+								</SecondaryButton>
 							</div>
 						) : profile.hasBlockedMe ? (
-							<div className="rounded-2xl border border-neutral-300 bg-neutral-100 p-4 text-sm font-medium text-neutral-700">
+							<div className="rounded-2xl border border-neutral-200 bg-neutral-100 p-4 text-sm font-medium text-neutral-700">
 								Cet utilisateur a restreint les interactions avec votre compte.
 							</div>
 						) : (
 							<div className="flex flex-wrap gap-3">
 								{profile.isConnected && (
-									<div className="flex w-full flex-col items-start justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900 sm:flex-row sm:items-center">
-										<span>
-											✨ <strong>Vous êtes connectés !</strong> Vous vous êtes mutuellement likés et pouvez discuter.
-										</span>
-										<button
-											type="button"
-											onClick={handleUnlike}
-											disabled={unliking}
-											className="shrink-0 cursor-pointer rounded-xl border border-emerald-300 bg-white px-4 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
-										>
-											{unliking ? '...' : 'Se déconnecter / Retirer le like'}
-										</button>
+									<div className="w-full rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3.5 text-sm font-semibold text-emerald-900">
+										✨ Vous avez matché mutuellement ! Vous pouvez désormais échanger en DM.
 									</div>
 								)}
 								{!profile.isConnected && profile.likedMe && (
-									<div className="w-full rounded-2xl border border-pink-300 bg-pink-50 p-4 text-sm font-semibold text-pink-900">
-										❤️ Ce profil vous a liké ! Likez son profil en retour pour vous connecter et commencer à discuter.
+									<div className="w-full rounded-2xl border border-pink-200 bg-pink-50 px-5 py-3.5 text-sm font-semibold text-pink-900">
+										❤️ Ce profil vous a liké ! Cliquez sur MATCH pour vous connecter.
 									</div>
 								)}
 								{!profile.isConnected && profile.iLiked && (
-									<div className="w-full rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold text-amber-900">
-										👍 Vous avez liké ce profil. En attente d'un like en retour pour être connectés.
+									<div className="w-full rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3.5 text-sm font-semibold text-amber-900">
+										👍 Vous avez liké ce profil. En attente de son retour.
 									</div>
 								)}
 							</div>
 						)}
 
 						<div className="grid gap-8 lg:grid-cols-12">
-							{/* Left column: Photos & Main Actions */}
+							{/* Left column: Photos & discreet Report/Block actions */}
 							<div className="flex flex-col gap-4 lg:col-span-5">
-								<div className="relative aspect-[3/4] w-full overflow-hidden rounded-3xl border border-white/60 bg-white/40 shadow-xl">
+								<div className="relative aspect-[3/4] w-full overflow-hidden rounded-3xl border border-neutral-200/80 bg-white shadow-xs">
 									<img
 										src={activePhotoUrl}
 										alt={`${profile.firstname} ${profile.lastname}`}
@@ -298,16 +251,14 @@ export default function UserProfilePage() {
 									/>
 									<div className="absolute top-4 right-4 left-4 flex items-center justify-between">
 										<span
-											className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold backdrop-blur-md ${
-												profile.isOnline
+											className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold backdrop-blur-md ${profile.isOnline
 													? 'bg-emerald-500/90 text-white'
 													: 'bg-black/60 text-neutral-200'
-											}`}
+												}`}
 										>
 											<span
-												className={`h-2 w-2 rounded-full ${
-													profile.isOnline ? 'bg-white' : 'bg-neutral-400'
-												}`}
+												className={`h-2 w-2 rounded-full ${profile.isOnline ? 'bg-white' : 'bg-neutral-400'
+													}`}
 											/>
 											{profile.isOnline ? 'En ligne' : 'Hors ligne'}
 										</span>
@@ -324,11 +275,10 @@ export default function UserProfilePage() {
 												key={idx}
 												type="button"
 												onClick={() => setSelectedPhotoIdx(idx)}
-												className={`aspect-square cursor-pointer overflow-hidden rounded-xl border-2 transition ${
-													selectedPhotoIdx === idx
-														? 'border-primary shadow-md'
-														: 'border-white/50 opacity-75 hover:opacity-100'
-												}`}
+												className={`aspect-square cursor-pointer overflow-hidden rounded-xl border-2 transition ${selectedPhotoIdx === idx
+														? 'border-primary shadow-sm'
+														: 'border-neutral-200 opacity-75 hover:opacity-100'
+													}`}
 											>
 												<img
 													src={getImageUrl(photo)}
@@ -340,70 +290,34 @@ export default function UserProfilePage() {
 									</div>
 								)}
 
-								{/* Action Buttons */}
 								{!profile.isBlockedByMe && !profile.hasBlockedMe && (
-									<div className="flex flex-col gap-3 rounded-2xl border border-white/50 bg-white/70 p-4 shadow-sm backdrop-blur-lg">
-										{profile.iLiked ? (
-											<button
-												type="button"
-												onClick={handleUnlike}
-												disabled={unliking}
-												className="w-full cursor-pointer rounded-xl border border-red-200 bg-red-50 px-4 py-3 font-bold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
-											>
-												{unliking
-													? 'Traitement...'
-													: profile.isConnected
-														? '💔 Se déconnecter (Retirer le like)'
-														: '💔 Retirer mon like'}
-											</button>
-										) : (
-											<>
-												<button
-													type="button"
-													onClick={handleLike}
-													disabled={liking || !userHasPhoto}
-													className="w-full cursor-pointer rounded-xl bg-primary px-4 py-3 font-bold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-												>
-													{liking ? 'Envoi...' : '❤️ Liker la photo de profil'}
-												</button>
-												{!userHasPhoto && (
-													<p className="text-center text-xs font-medium text-amber-700">
-														Vous devez{' '}
-														<Link to="/profile" className="underline">
-															ajouter une photo de profil
-														</Link>{' '}
-														pour pouvoir liker un utilisateur.
-													</p>
-												)}
-											</>
-										)}
-
-										<div className="grid grid-cols-2 gap-2">
-											<button
-												type="button"
-												onClick={() => setShowReportModal(true)}
-												disabled={profile.isReportedByMe}
-												className="cursor-pointer rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
-											>
-												{profile.isReportedByMe ? '🚩 Déjà signalé' : '🚩 Signaler faux compte'}
-											</button>
-											<button
-												type="button"
-												onClick={handleBlock}
-												disabled={blocking}
-												className="cursor-pointer rounded-xl border border-neutral-300 bg-neutral-100 px-3 py-2 text-xs font-bold text-neutral-700 transition hover:bg-neutral-200 disabled:opacity-50"
-											>
-												{blocking ? 'Blocage...' : '🚫 Bloquer'}
-											</button>
-										</div>
+									<div className="flex items-center justify-center gap-3 pt-1">
+										<button
+											type="button"
+											onClick={() => setShowReportModal(true)}
+											disabled={profile.isReportedByMe}
+											className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-medium text-neutral-500 transition hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+										>
+											<Flag className="h-3.5 w-3.5" />
+											{profile.isReportedByMe ? 'Déjà signalé' : 'Signaler'}
+										</button>
+										<button
+											type="button"
+											onClick={handleBlock}
+											disabled={blocking}
+											className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-medium text-neutral-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+										>
+											<Ban className="h-3.5 w-3.5" />
+											{blocking ? 'Blocage...' : 'Bloquer'}
+										</button>
 									</div>
 								)}
 							</div>
 
-							{/* Right column: Full Details & Chat */}
+							{/* Right column: Full Details & MATCH / DM Actions */}
 							<div className="flex flex-col gap-6 lg:col-span-7">
-								<section className="rounded-3xl border border-white/50 bg-white/70 p-6 shadow-xl backdrop-blur-2xl sm:p-8">
-									<div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-200/70 pb-5">
+								<section className="rounded-3xl border border-neutral-200/80 bg-white p-6 shadow-xs sm:p-8">
+									<div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-100 pb-5">
 										<div>
 											<h1 className="text-3xl font-bold tracking-tight text-neutral-900">
 												{profile.firstname} {profile.lastname}, {profile.age} ans
@@ -413,7 +327,7 @@ export default function UserProfilePage() {
 											</p>
 										</div>
 										<div className="text-right">
-											<p className="text-xs font-bold tracking-wider text-neutral-500 uppercase">
+											<p className="text-xs font-bold tracking-wider text-neutral-400 uppercase">
 												Popularité
 											</p>
 											<p className="text-xl font-bold text-amber-600">
@@ -423,31 +337,38 @@ export default function UserProfilePage() {
 									</div>
 
 									<div className="mt-5 grid gap-4 sm:grid-cols-2">
-										<div className="rounded-2xl bg-white/60 p-4">
-											<p className="text-xs font-bold text-neutral-500 uppercase">Statut</p>
+										<div className="rounded-2xl border border-neutral-100 bg-neutral-50/70 p-4">
+											<p className="text-xs font-bold text-neutral-400 uppercase">
+												Statut
+											</p>
 											<p className="mt-1 text-sm font-semibold text-neutral-800">
 												{profile.isOnline
 													? '🟢 Actuellement en ligne'
 													: formatLastConnection(profile.lastConnection)}
 											</p>
 										</div>
-										<div className="rounded-2xl bg-white/60 p-4">
-											<p className="text-xs font-bold text-neutral-500 uppercase">Localisation</p>
+										<div className="rounded-2xl border border-neutral-100 bg-neutral-50/70 p-4">
+											<p className="text-xs font-bold text-neutral-400 uppercase">
+												Localisation
+											</p>
 											<p className="mt-1 text-sm font-semibold text-neutral-800">
 												{profile.city || 'Ville non renseignée'}
-												{profile.distanceKm !== null && profile.distanceKm !== undefined
+												{profile.distanceKm !== null &&
+													profile.distanceKm !== undefined
 													? ` (à ${profile.distanceKm} km)`
 													: ''}
 											</p>
 										</div>
-										<div className="rounded-2xl bg-white/60 p-4">
-											<p className="text-xs font-bold text-neutral-500 uppercase">Genre</p>
+										<div className="rounded-2xl border border-neutral-100 bg-neutral-50/70 p-4">
+											<p className="text-xs font-bold text-neutral-400 uppercase">
+												Genre
+											</p>
 											<p className="mt-1 text-sm font-semibold text-neutral-800">
 												{formatGender(profile.gender)}
 											</p>
 										</div>
-										<div className="rounded-2xl bg-white/60 p-4">
-											<p className="text-xs font-bold text-neutral-500 uppercase">
+										<div className="rounded-2xl border border-neutral-100 bg-neutral-50/70 p-4">
+											<p className="text-xs font-bold text-neutral-400 uppercase">
 												Orientation / Recherche
 											</p>
 											<p className="mt-1 text-sm font-semibold text-neutral-800">
@@ -457,37 +378,42 @@ export default function UserProfilePage() {
 									</div>
 
 									<div className="mt-6">
-										<h2 className="text-sm font-bold text-neutral-700 uppercase">Biographie</h2>
-										<p className="mt-2 rounded-2xl bg-white/60 p-4 text-sm leading-relaxed text-neutral-700">
+										<h2 className="text-sm font-bold text-neutral-600 uppercase">
+											Biographie
+										</h2>
+										<p className="mt-2 rounded-2xl border border-neutral-100 bg-neutral-50/70 p-4 text-base leading-relaxed font-normal text-neutral-700">
 											{profile.biography || 'Aucune biographie renseignée.'}
 										</p>
 									</div>
 
 									<div className="mt-6">
 										<div className="flex items-center justify-between">
-											<h2 className="text-sm font-bold text-neutral-700 uppercase">
-												Centres d'intérêt
+											<h2 className="text-sm font-bold text-neutral-600 uppercase">
+												Centres d&apos;intérêt
 											</h2>
 											{profile.commonTagsCount > 0 && (
-												<span className="rounded-full bg-primary/15 px-3 py-0.5 text-xs font-bold text-primary">
+												<span className="rounded-full bg-primary/10 px-3 py-0.5 text-xs font-bold text-primary">
 													{profile.commonTagsCount} en commun
 												</span>
 											)}
 										</div>
 										{profile.tags.length === 0 ? (
-											<p className="mt-2 text-sm text-neutral-500">Aucun tag renseigné.</p>
+											<p className="mt-2 text-sm text-neutral-500">
+												Aucun tag renseigné.
+											</p>
 										) : (
-											<div className="mt-2 flex flex-wrap gap-2">
+											<div className="mt-3 flex flex-wrap gap-2">
 												{profile.tags.map((tag) => {
-													const isCommon = normalizedUserTags.has(tag.toLowerCase());
+													const isCommon = normalizedUserTags.has(
+														tag.toLowerCase()
+													);
 													return (
 														<span
 															key={tag}
-															className={`rounded-full px-3 py-1 text-xs font-semibold ${
-																isCommon
+															className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${isCommon
 																	? 'bg-primary text-white'
-																	: 'bg-white text-neutral-700'
-															}`}
+																	: 'border border-neutral-200 bg-neutral-50 text-neutral-700'
+																}`}
 														>
 															#{tag}
 														</span>
@@ -498,81 +424,81 @@ export default function UserProfilePage() {
 									</div>
 								</section>
 
-								{/* Chat Section */}
-								<section className="rounded-3xl border border-white/50 bg-white/70 p-6 shadow-xl backdrop-blur-2xl">
-									<div className="flex items-center justify-between border-b border-neutral-200/70 pb-3">
-										<h2 className="text-lg font-bold text-neutral-900">Discussion</h2>
-										<div className="flex items-center gap-2">
-											{profile.canChat && (
-												<Link
-													to={`/chat/${profile.id}`}
-													className="rounded-full bg-primary/10 px-3 py-0.5 text-xs font-bold text-primary hover:bg-primary/20"
-												>
-													Ouvrir dans le Chat
-												</Link>
-											)}
-											<span
-												className={`rounded-full px-3 py-0.5 text-xs font-bold ${
-													profile.canChat
-														? 'bg-emerald-100 text-emerald-700'
-														: 'bg-neutral-200 text-neutral-600'
-												}`}
-											>
-												{profile.canChat ? 'Activée' : 'Désactivée'}
-											</span>
-										</div>
-									</div>
-
-									{profile.canChat ? (
-										<div className="mt-4 flex flex-col gap-4">
-											<div className="flex max-h-64 flex-col gap-2 overflow-y-auto rounded-2xl bg-white/60 p-4">
-												{(chatData?.chatMessages || []).length === 0 ? (
-													<p className="text-center text-xs text-neutral-500">
-														Vous êtes connectés ! Envoyez le premier message.
-													</p>
+								{/* Large MATCH & DM Buttons */}
+								{!profile.isBlockedByMe && !profile.hasBlockedMe && (
+									<section className="rounded-3xl border border-neutral-200/80 bg-white p-6 shadow-xs">
+										<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+											{profile.iLiked ? (
+												profile.isConnected ? (
+													<SecondaryButton
+														fullWidth
+														onClick={handleUnlike}
+														isLoading={unliking}
+														loadingText="Traitement..."
+														leftIcon={<HeartOff className="h-5 w-5" />}
+														className="h-16 border-red-200 text-lg text-red-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700"
+													>
+														UNMATCH
+													</SecondaryButton>
 												) : (
-													(chatData?.chatMessages || []).map((msg) => {
-														const isMine = msg.senderId !== profile.id;
-														return (
-															<div
-																key={msg.id}
-																className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm ${
-																	isMine
-																		? 'self-end bg-primary text-white'
-																		: 'self-start bg-white text-neutral-800 shadow-xs'
-																}`}
-															>
-																<p>{msg.content}</p>
-															</div>
-														);
-													})
-												)}
-											</div>
-											<form onSubmit={handleSendMessage} className="flex gap-2">
-												<input
-													type="text"
-													value={chatInput}
-													onChange={(e) => setChatInput(e.target.value)}
-													placeholder={`Écrire à ${profile.firstname}...`}
-													className="h-11 flex-1 rounded-xl border border-neutral-200 bg-white px-4 text-sm text-neutral-800 focus:border-primary focus:outline-hidden"
-												/>
-												<button
-													type="submit"
-													disabled={sendingMsg || !chatInput.trim()}
-													className="h-11 cursor-pointer rounded-xl bg-primary px-5 text-sm font-bold text-white transition hover:bg-primary-hover disabled:opacity-50"
+													<PrimaryButton
+														fullWidth
+														onClick={handleUnlike}
+														isLoading={unliking}
+														loadingText="Traitement..."
+														leftIcon={<HeartOff className="h-5 w-5" />}
+														className="h-16 text-lg"
+													>
+														UNMATCH
+													</PrimaryButton>
+												)
+											) : (
+												<PrimaryButton
+													fullWidth
+													onClick={handleLike}
+													disabled={!userHasPhoto}
+													isLoading={liking}
+													loadingText="Envoi..."
+													leftIcon={<Heart className="h-5 w-5" />}
+													className="h-16 text-lg"
 												>
-													Envoyer
-												</button>
-											</form>
+													MATCH
+												</PrimaryButton>
+											)}
+
+											{profile.canChat ? (
+												<PrimaryButton
+													fullWidth
+													onClick={() => navigate(`/chat/${profile.id}`)}
+													leftIcon={<MessageCircle className="h-5 w-5" />}
+													className="h-16 text-lg"
+												>
+													DM
+												</PrimaryButton>
+											) : (
+												<SecondaryButton
+													fullWidth
+													disabled
+													title="Disponible lorsque le match est réciproque"
+													leftIcon={<MessageCircle className="h-5 w-5" />}
+													className="h-16 text-lg"
+												>
+													DM
+												</SecondaryButton>
+											)}
 										</div>
-									) : (
-										<p className="mt-4 rounded-2xl bg-neutral-100/80 p-4 text-sm text-neutral-600">
-											{profile.isBlockedByMe || profile.hasBlockedMe
-												? 'Le chat est désactivé car cet utilisateur est bloqué.'
-												: 'Le chat est uniquement disponible lorsque vous êtes mutuellement connectés (like réciproque).'}
-										</p>
-									)}
-								</section>
+
+										{!profile.iLiked && !userHasPhoto && (
+											<p className="mt-3 text-center text-sm font-medium text-amber-700">
+												Vous devez{' '}
+												<Link to="/profile?tab=edit" className="underline">
+													ajouter une photo de profil
+												</Link>{' '}
+												pour pouvoir matcher.
+											</p>
+										)}
+									</section>
+								)}
 							</div>
 						</div>
 					</div>
@@ -588,7 +514,7 @@ export default function UserProfilePage() {
 						<h3 className="text-lg font-bold text-neutral-900">
 							Signaler ce profil comme faux compte
 						</h3>
-						<p className="mt-1 text-xs text-neutral-600">
+						<p className="mt-1 text-sm font-normal text-neutral-500">
 							Précisez la raison de votre signalement :
 						</p>
 						<textarea
@@ -596,23 +522,23 @@ export default function UserProfilePage() {
 							onChange={(e) => setReportReason(e.target.value)}
 							rows={3}
 							maxLength={300}
-							className="mt-3 w-full rounded-xl border border-neutral-200 p-3 text-sm text-neutral-800 focus:border-primary focus:outline-hidden"
+							className="mt-3 w-full rounded-2xl border border-neutral-200 p-3.5 text-sm text-neutral-800 focus:border-primary focus:outline-hidden focus:ring-4 focus:ring-primary/10"
 						/>
-						<div className="mt-4 flex justify-end gap-2">
-							<button
-								type="button"
+						<div className="mt-4 flex justify-end gap-3">
+							<SecondaryButton
 								onClick={() => setShowReportModal(false)}
-								className="cursor-pointer rounded-xl bg-neutral-100 px-4 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-200"
+								className="h-11 rounded-xl px-4 text-sm"
 							>
 								Annuler
-							</button>
-							<button
+							</SecondaryButton>
+							<PrimaryButton
 								type="submit"
-								disabled={reporting}
-								className="cursor-pointer rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+								isLoading={reporting}
+								loadingText="Envoi..."
+								className="h-11 rounded-xl px-5 text-sm"
 							>
-								{reporting ? 'Envoi...' : 'Confirmer le signalement'}
-							</button>
+								Confirmer
+							</PrimaryButton>
 						</div>
 					</form>
 				</div>

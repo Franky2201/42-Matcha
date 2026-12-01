@@ -9,6 +9,7 @@ import {
 	type ReactNode,
 } from 'react';
 import { useApolloClient, useMutation } from '@apollo/client/react';
+import { Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useUser } from './UserContext';
@@ -32,6 +33,16 @@ interface RealtimeContextType {
 const RealtimeContext = createContext<RealtimeContextType | undefined>(undefined);
 
 const POLL_INTERVAL_MS = 3000;
+const DISMISSED_COMPLETE_PROFILE_KEY = 'dismissed_complete_profile_toast';
+
+const NOTIFICATION_TITLES: Record<string, string> = {
+	complete_profile: 'Profil à compléter',
+	message: 'Nouveau message',
+	match: 'Nouvelle connexion',
+	like: 'Nouveau like',
+	visit: 'Nouvelle visite',
+	unlike: 'Déconnexion',
+};
 
 export function RealtimeProvider({ children }: { children: ReactNode }) {
 	const { isAuthenticated } = useAuth();
@@ -67,6 +78,18 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 			if (!initializedRef.current) {
 				summary.recentNotifications.forEach((n) => seenNotifIdsRef.current.add(n.id));
 				initializedRef.current = true;
+
+				const dismissedId = sessionStorage.getItem(DISMISSED_COMPLETE_PROFILE_KEY);
+				const pendingProfileNotif = summary.recentNotifications.find(
+					(n) => n.type === 'complete_profile' && !n.isRead && n.id !== dismissedId
+				);
+				if (pendingProfileNotif) {
+					setToasts((prev) =>
+						prev.some((t) => t.id === pendingProfileNotif.id)
+							? prev
+							: [pendingProfileNotif, ...prev].slice(0, 4)
+					);
+				}
 				return;
 			}
 
@@ -126,15 +149,20 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 		if (!toast.isRead) {
 			void markNotificationRead(toast.id);
 		}
-		if (toast.type === 'message') {
+		if (toast.type === 'complete_profile') {
+			navigate('/profile?tab=edit');
+		} else if (toast.type === 'message') {
 			navigate(`/chat/${toast.actorId}`);
 		} else {
 			navigate(`/profile/${toast.actorId}`);
 		}
 	};
 
-	const dismissToast = (id: string) => {
-		setToasts((prev) => prev.filter((t) => t.id !== id));
+	const dismissToast = (toast: NotificationData) => {
+		if (toast.type === 'complete_profile') {
+			sessionStorage.setItem(DISMISSED_COMPLETE_PROFILE_KEY, toast.id);
+		}
+		setToasts((prev) => prev.filter((t) => t.id !== toast.id));
 	};
 
 	return (
@@ -161,22 +189,20 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 								onClick={() => void handleToastClick(toast)}
 								className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
 							>
-								<img
-									src={getImageUrl(toast.actorAvatar, toast.actorName)}
-									alt={toast.actorName}
-									className="h-9 w-9 shrink-0 rounded-full object-cover"
-								/>
+								{toast.type === 'complete_profile' ? (
+									<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+										<Sparkles className="h-4 w-4" />
+									</div>
+								) : (
+									<img
+										src={getImageUrl(toast.actorAvatar, toast.actorName)}
+										alt={toast.actorName}
+										className="h-9 w-9 shrink-0 rounded-full object-cover"
+									/>
+								)}
 								<div className="min-w-0 flex-1">
 									<p className="text-[11px] font-bold tracking-wide text-primary uppercase">
-										{toast.type === 'message'
-											? 'Nouveau message'
-											: toast.type === 'match'
-												? 'Nouvelle connexion'
-												: toast.type === 'like'
-													? 'Nouveau like'
-													: toast.type === 'visit'
-														? 'Nouvelle visite'
-														: 'Déconnexion'}
+										{NOTIFICATION_TITLES[toast.type] ?? 'Notification'}
 									</p>
 									<p className="line-clamp-2 text-xs font-medium text-neutral-800">
 										{toast.message}
@@ -185,7 +211,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 							</button>
 							<button
 								type="button"
-								onClick={() => dismissToast(toast.id)}
+								onClick={() => dismissToast(toast)}
 								className="cursor-pointer px-1 text-sm font-bold text-neutral-400 hover:text-neutral-700"
 								aria-label="Fermer la notification"
 							>

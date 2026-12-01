@@ -10,6 +10,8 @@ export interface GridProfile {
 	commonTagsCount: number;
 	tags: string[];
 	avatarUrl: string;
+	latitude?: number | null;
+	longitude?: number | null;
 }
 
 export interface CurrentUser {
