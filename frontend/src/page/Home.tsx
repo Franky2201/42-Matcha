@@ -5,6 +5,7 @@ import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { FilterSection } from '../components/home/Filter';
 import { ProfileGrid } from '../components/home/ProfileGrid';
+import { MapView } from '../components/home/MapView';
 import { useUser } from '../context/UserContext';
 import { FilterProvider, useFilter } from '../context/FilterContext';
 import { EXPLORE_PROFILES_QUERY, type ExploreProfileNode } from '../services/explore';
@@ -12,7 +13,7 @@ import { UPDATE_GDPR_CONSENT_MUTATION } from '../services/user';
 import { getImageUrl } from '../utils/getImage';
 import type { GridProfile } from '../types/ui';
 
-const ITEMS_PER_PAGE = 10;
+const ITEMS_PER_PAGE = 20;
 
 function HomeContent() {
 	const { isAuthenticated } = useAuth();
@@ -64,16 +65,18 @@ function HomeContent() {
 		commonTagsCount: p.commonTagsCount,
 		tags: p.tags || [],
 		avatarUrl: getImageUrl(p.photos?.[0], `${p.firstname}+${p.lastname}`),
+		latitude: p.latitude,
+		longitude: p.longitude,
 	}));
 
 	const needsProfileCompletion =
 		!user.gender || (user.latitude === null && user.longitude === null);
 
 	return (
-		<div className="relative z-10 flex min-h-screen flex-col bg-zinc-200">
+		<div className="relative z-10 flex min-h-screen flex-col bg-zinc-100">
 			<Header />
 
-			<main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-8 md:px-8">
+			<main className="mx-auto flex w-full max-w-[1500px] flex-1 flex-col px-4 py-6 md:px-8">
 				{!user.gdprConsent && (
 					<div className="mb-4 flex flex-col items-start justify-between gap-3 rounded-2xl border border-primary/30 bg-white/80 p-4 text-sm text-neutral-800 shadow-xs sm:flex-row sm:items-center">
 						<p>
@@ -106,36 +109,49 @@ function HomeContent() {
 
 				<FilterSection />
 
-				<div className="flex items-center justify-between text-xs font-semibold text-neutral-600">
-					<span>
-						{totalCount} profil{totalCount > 1 ? 's' : ''} trouvé{totalCount > 1 ? 's' : ''}
-					</span>
-					{filters.searchCity && (
-						<span>Zone recherchée : {filters.searchCity}</span>
-					)}
+				<div className="my-4 flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
+					<div className="text-xs font-semibold text-neutral-600">
+						<span>
+							{totalCount} profil{totalCount > 1 ? 's' : ''} trouvé{totalCount > 1 ? 's' : ''}
+						</span>
+						{filters.searchCity && (
+							<span className="ml-2">| Zone recherchée : {filters.searchCity}</span>
+						)}
+					</div>
 				</div>
 
 				{error && (
-					<div className="mt-4 rounded-xl bg-red-100 p-4 text-center font-bold text-red-600">
+					<div className="mb-4 rounded-xl bg-red-100 p-4 text-center font-bold text-red-600">
 						Erreur de chargement: {error.message}
 					</div>
 				)}
 
-				<section className="flex flex-1 flex-col py-6">
-					{loading && gridProfiles.length === 0 ? (
-						<div className="flex flex-1 items-center justify-center font-bold text-neutral-500">
-							Chargement des profils...
-						</div>
-					) : (
-						<ProfileGrid
+				<div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+					<div className="z-0 h-[450px] w-full overflow-hidden rounded-2xl border border-white/50 shadow-sm lg:sticky lg:top-24 lg:h-[calc(100vh-160px)] lg:flex-1">
+						<MapView
 							profiles={gridProfiles}
-							userTags={user.tags}
-							currentPage={currentPage}
-							totalPages={totalPages}
-							onPageChange={setCurrentPage}
+							userLat={user.latitude}
+							userLng={user.longitude}
 						/>
-					)}
-				</section>
+					</div>
+
+					<div className="w-full lg:w-[400px] xl:w-[480px] lg:h-[calc(100vh-160px)] lg:overflow-y-auto lg:pr-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-neutral-300 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-1.5">
+						{loading && gridProfiles.length === 0 ? (
+							<div className="flex h-40 items-center justify-center font-bold text-neutral-500">
+								Chargement des profils...
+							</div>
+						) : (
+							<ProfileGrid
+								profiles={gridProfiles}
+								userTags={user.tags}
+								currentPage={currentPage}
+								totalPages={totalPages}
+								isLoading={loading}
+								onPageChange={setCurrentPage}
+							/>
+						)}
+					</div>
+				</div>
 			</main>
 
 			<Footer />
