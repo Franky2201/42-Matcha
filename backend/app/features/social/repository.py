@@ -130,6 +130,44 @@ def get_public_user_profile_record(
         pool.putconn(conn)
 
 
+def create_profile_completion_notification_if_missing(
+    pool, user_id: int, message: str
+) -> None:
+    """Insert a one-time profile completion notification if none exists yet."""
+    query = """
+        INSERT INTO notifications (user_id, actor_id, type, message)
+        SELECT %s, %s, 'complete_profile', %s
+        WHERE NOT EXISTS (
+            SELECT 1 FROM notifications
+            WHERE user_id = %s AND type = 'complete_profile'
+        );
+    """
+    conn = pool.getconn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(query, (user_id, user_id, message, user_id))
+            conn.commit()
+    finally:
+        pool.putconn(conn)
+
+
+def mark_profile_completion_notifications_read(pool, user_id: int) -> None:
+    query = """
+        UPDATE notifications
+        SET is_read = TRUE
+        WHERE user_id = %s
+          AND type = 'complete_profile'
+          AND is_read = FALSE;
+    """
+    conn = pool.getconn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(query, (user_id,))
+            conn.commit()
+    finally:
+        pool.putconn(conn)
+
+
 def create_notification_if_allowed(
     pool, recipient_id: int, actor_id: int, notif_type: str, message: str
 ) -> None:
