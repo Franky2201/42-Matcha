@@ -1,8 +1,11 @@
 import { gql, type TypedDocumentNode } from '@apollo/client';
 import type {
+  ClearLocationMutation, ClearLocationMutationVariables,
   MeQuery, MeQueryVariables,
   RequestPasswordResetMutation, RequestPasswordResetMutationVariables,
   ResetPasswordMutation, ResetPasswordMutationVariables,
+  UpdateGdprConsentMutation, UpdateGdprConsentMutationVariables,
+  UpdateLocationMutation, UpdateLocationMutationVariables,
   VerifyEmailMutation, VerifyEmailMutationVariables
 } from '../types/graphql';
 
@@ -48,7 +51,10 @@ export const RESET_PASSWORD_MUTATION: TypedDocumentNode<ResetPasswordMutation, R
   }
 `;
 
-export const UPDATE_LOCATION_MUTATION = gql`
+export const UPDATE_LOCATION_MUTATION: TypedDocumentNode<
+  UpdateLocationMutation,
+  UpdateLocationMutationVariables
+> = gql`
   mutation UpdateLocation($latitude: Float!, $longitude: Float!, $city: String, $locationConsent: Boolean!) {
     updateLocation(latitude: $latitude, longitude: $longitude, city: $city, locationConsent: $locationConsent) {
       id
@@ -61,7 +67,10 @@ export const UPDATE_LOCATION_MUTATION = gql`
   }
 `;
 
-export const CLEAR_LOCATION_MUTATION = gql`
+export const CLEAR_LOCATION_MUTATION: TypedDocumentNode<
+  ClearLocationMutation,
+  ClearLocationMutationVariables
+> = gql`
   mutation ClearLocation {
     clearLocation {
       id
@@ -74,7 +83,10 @@ export const CLEAR_LOCATION_MUTATION = gql`
   }
 `;
 
-export const UPDATE_GDPR_CONSENT_MUTATION = gql`
+export const UPDATE_GDPR_CONSENT_MUTATION: TypedDocumentNode<
+  UpdateGdprConsentMutation,
+  UpdateGdprConsentMutationVariables
+> = gql`
   mutation UpdateGdprConsent($consent: Boolean!) {
     updateGdprConsent(consent: $consent) {
       id
