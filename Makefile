@@ -35,8 +35,8 @@ frontend/node_modules:
 	@touch frontend/node_modules
 
 backend/.venv: backend/requirements.txt
-	@python3 -m venv backend/.venv
-	# @python3 -m virtualenv backend/.venv
+	# @python3 -m venv backend/.venv
+	@python3 -m virtualenv backend/.venv
 	@$(VENV_PIP) install --quiet -r backend/requirements.txt
 	@touch backend/.venv
 
