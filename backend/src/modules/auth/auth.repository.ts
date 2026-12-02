@@ -114,6 +114,9 @@ export async function createUser(input: {
 	firstname: string;
 	lastname: string;
 	age: number;
+	gender?: string;
+	preference: string;
+	gdprConsent: boolean;
 }): Promise<PublicUserRow> {
 	const { rows } = await pool.query<PublicUserRow>(
 		`INSERT INTO users (
@@ -123,9 +126,12 @@ export async function createUser(input: {
 			firstname,
 			lastname,
 			age,
+			gender,
+			preference,
+			gdpr_consent,
 			is_verified
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, TRUE)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, TRUE)
 		RETURNING ${PUBLIC_USER_FIELDS}`,
 		[
 			input.email,
@@ -134,6 +140,9 @@ export async function createUser(input: {
 			input.firstname,
 			input.lastname,
 			input.age,
+			input.gender ?? null,
+			input.preference,
+			input.gdprConsent,
 		],
 	);
 	return rows[0];

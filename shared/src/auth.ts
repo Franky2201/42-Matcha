@@ -8,6 +8,9 @@ export const registerSchema = z.object({
 	firstname: z.string().trim().min(1).max(100),
 	lastname: z.string().trim().min(1).max(100),
 	age: z.number().int().min(18).max(99).optional().default(18),
+	gender: z.enum(['male', 'female']).optional(),
+	preference: z.enum(['male', 'female', 'all']).optional().default('all'),
+	gdprConsent: z.boolean().optional().default(false),
 });
 
 export const loginSchema = z.object({

@@ -77,6 +77,9 @@ export async function registerUser(rawInput: unknown): Promise<AuthPayload> {
 		firstname: data.firstname,
 		lastname: data.lastname,
 		age: data.age,
+		gender: data.gender,
+		preference: data.preference,
+		gdprConsent: data.gdprConsent,
 	});
 
 	const user = mapRowToUserProfile(createdRow);
