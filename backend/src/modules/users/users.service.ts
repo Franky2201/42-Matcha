@@ -14,6 +14,7 @@ import {
 	updateUserGdprConsentInDb,
 	updateUserLocationInDb,
 	updateUserProfileInDb,
+	clearUserLocationInDb
 } from './users.repository.js';
 
 export class UsersError extends Error {
@@ -167,4 +168,8 @@ export async function updateCurrentUserGdpr(
 	}
 
 	return updateUserGdprConsentInDb(userId, parsed.data.consent);
+}
+
+export async function clearCurrentUserLocation(userId: number): Promise<UserProfile> {
+	return clearUserLocationInDb(userId);
 }

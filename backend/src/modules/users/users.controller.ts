@@ -7,6 +7,7 @@ import {
 	updateCurrentUserGdpr,
 	updateCurrentUserLocation,
 	updateCurrentUserProfile,
+	clearCurrentUserLocation
 } from './users.service.js';
 
 function handleError(res: Response, err: unknown): void {
@@ -81,6 +82,23 @@ export async function updateGdprHandler(
 			return;
 		}
 		const user = await updateCurrentUserGdpr(req.userId, req.body);
+		const body: ApiResponse<UserProfile> = { data: user };
+		res.status(200).json(body);
+	} catch (err) {
+		handleError(res, err);
+	}
+}
+
+export async function clearLocationHandler(
+	req: AuthenticatedRequest,
+	res: Response,
+): Promise<void> {
+	try {
+		if (!req.userId) {
+			res.status(401).json({ error: 'Non authentifie' });
+			return;
+		}
+		const user = await clearCurrentUserLocation(req.userId);
 		const body: ApiResponse<UserProfile> = { data: user };
 		res.status(200).json(body);
 	} catch (err) {

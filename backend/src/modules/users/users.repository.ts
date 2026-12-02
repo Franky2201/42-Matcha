@@ -159,3 +159,16 @@ export async function updateUserGdprConsentInDb(
 	);
 	return mapRowToUserProfile(rows[0]);
 }
+
+export async function clearUserLocationInDb(userId: number): Promise<UserProfile> {
+	const { rows } = await pool.query<PublicUserRow>(
+		`UPDATE users
+		 SET city = NULL,
+		     latitude = NULL,
+		     longitude = NULL
+		 WHERE id = $1
+		 RETURNING ${PROFILE_FIELDS}`,
+		[userId],
+	);
+	return mapRowToUserProfile(rows[0]);
+}
