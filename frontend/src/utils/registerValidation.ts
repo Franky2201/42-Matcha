@@ -1,8 +1,7 @@
 import { z } from 'zod';
+import type { Gender, Preference } from '@matcha/shared';
 
 export type RegisterStep = 1 | 2 | 3;
-export type GenderOption = 'male' | 'female';
-export type PreferenceOption = 'male' | 'female' | 'all';
 
 export interface RegisterFormData {
 	email: string;
@@ -10,8 +9,8 @@ export interface RegisterFormData {
 	firstname: string;
 	lastname: string;
 	username: string;
-	gender: GenderOption | '';
-	preference: PreferenceOption | '';
+	gender: Gender | '';
+	preference: Preference | '';
 	gdprConsent: boolean;
 }
 
@@ -38,7 +37,7 @@ export const FORBIDDEN_PASSWORDS = [
 ] as const;
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const NAME_REGEX = /^\p{L}[\p{L}\s'\-’]*$/u;
+const NAME_REGEX = /^\p{L}[\p{L}\s'-]*$/u;
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]+$/;
 
 const normalizeWhitespace = (value: string) => value.trim().replace(/\s+/g, ' ');
@@ -114,15 +113,15 @@ export function validateStepLocally(
 			? step1Schema.safeParse({ email: formData.email, password: formData.password })
 			: step === 2
 				? step2Schema.safeParse({
-						firstname: formData.firstname,
-						lastname: formData.lastname,
-						username: formData.username,
-					})
+					firstname: formData.firstname,
+					lastname: formData.lastname,
+					username: formData.username,
+				})
 				: step3Schema.safeParse({
-						gender: formData.gender,
-						preference: formData.preference,
-						gdprConsent: formData.gdprConsent,
-					});
+					gender: formData.gender,
+					preference: formData.preference,
+					gdprConsent: formData.gdprConsent,
+				});
 
 	if (result.success) return {};
 

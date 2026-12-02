@@ -9,6 +9,9 @@ import {
 	getCurrentUser,
 	loginUser,
 	registerUser,
+	requestPasswordReset,
+	resetUserPassword,
+	verifyUserEmail,
 } from './auth.service.js';
 
 function setAuthCookie(res: Response, token: string): void {
@@ -33,7 +36,6 @@ function handleError(res: Response, err: unknown): void {
 export async function registerHandler(req: Request, res: Response): Promise<void> {
 	try {
 		const payload = await registerUser(req.body);
-		setAuthCookie(res, payload.token);
 		const body: ApiResponse<AuthPayload> = { data: payload };
 		res.status(201).json(body);
 	} catch (err) {
@@ -69,6 +71,36 @@ export async function meHandler(
 		}
 		const user = await getCurrentUser(req.userId);
 		const body: ApiResponse<UserProfile> = { data: user };
+		res.status(200).json(body);
+	} catch (err) {
+		handleError(res, err);
+	}
+}
+
+export async function verifyEmailHandler(req: Request, res: Response): Promise<void> {
+	try {
+		const result = await verifyUserEmail(req.body);
+		const body: ApiResponse<{ message: string }> = { data: result };
+		res.status(200).json(body);
+	} catch (err) {
+		handleError(res, err);
+	}
+}
+
+export async function forgotPasswordHandler(req: Request, res: Response): Promise<void> {
+	try {
+		const result = await requestPasswordReset(req.body);
+		const body: ApiResponse<{ message: string }> = { data: result };
+		res.status(200).json(body);
+	} catch (err) {
+		handleError(res, err);
+	}
+}
+
+export async function resetPasswordHandler(req: Request, res: Response): Promise<void> {
+	try {
+		const result = await resetUserPassword(req.body);
+		const body: ApiResponse<{ message: string }> = { data: result };
 		res.status(200).json(body);
 	} catch (err) {
 		handleError(res, err);

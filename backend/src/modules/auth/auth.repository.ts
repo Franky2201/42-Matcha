@@ -131,7 +131,7 @@ export async function createUser(input: {
 			gdpr_consent,
 			is_verified
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, TRUE)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE)
 		RETURNING ${PUBLIC_USER_FIELDS}`,
 		[
 			input.email,
@@ -146,4 +146,20 @@ export async function createUser(input: {
 		],
 	);
 	return rows[0];
+}
+
+export async function markUserAsVerified(userId: number): Promise<boolean> {
+	const { rowCount } = await pool.query(
+		'UPDATE users SET is_verified = TRUE WHERE id = $1',
+		[userId],
+	);
+	return (rowCount ?? 0) > 0;
+}
+
+export async function updateUserPassword(userId: number, passwordHash: string): Promise<boolean> {
+	const { rowCount } = await pool.query(
+		'UPDATE users SET password_hash = $1 WHERE id = $2',
+		[passwordHash, userId],
+	);
+	return (rowCount ?? 0) > 0;
 }
