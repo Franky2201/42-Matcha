@@ -1,5 +1,6 @@
+import { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { useMutation, useQuery } from '@apollo/client/react';
+import type { ExploreProfile } from '@matcha/shared';
 import { useAuth } from '../hooks/useAuth';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
@@ -9,8 +10,9 @@ import { MapView } from '../components/home/MapView';
 import { LocationRequiredGate } from '../components/home/LocationRequiredGate';
 import { useUser } from '../context/UserContext';
 import { FilterProvider, useFilter } from '../context/FilterContext';
-import { EXPLORE_PROFILES_QUERY, type ExploreProfileNode } from '../services/explore';
-import { UPDATE_GDPR_CONSENT_MUTATION } from '../services/users';
+import { ApiClientError } from '../services/api';
+import { fetchExploreProfilesApi } from '../services/explore';
+import { updateGdprConsentApi } from '../services/users';
 import { getImageUrl } from '../utils/getImage';
 import type { GridProfile } from '../types/ui';
 
@@ -18,9 +20,14 @@ const ITEMS_PER_PAGE = 20;
 
 function HomeContent() {
 	const { isAuthenticated } = useAuth();
-	const { user } = useUser();
+	const { user, setUserProfile } = useUser();
 	const { filters, currentPage, setCurrentPage } = useFilter();
-	const [acceptGdpr, { loading: acceptingGdpr }] = useMutation(UPDATE_GDPR_CONSENT_MUTATION);
+
+	const [exploreProfiles, setExploreProfiles] = useState<ExploreProfile[]>([]);
+	const [totalCount, setTotalCount] = useState(0);
+	const [loading, setLoading] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const [acceptingGdpr, setAcceptingGdpr] = useState(false);
 
 	const hasLocation =
 		user?.latitude !== null &&
@@ -28,39 +35,61 @@ function HomeContent() {
 		user?.longitude !== null &&
 		user?.longitude !== undefined;
 
-	const { data, loading, error } = useQuery(EXPLORE_PROFILES_QUERY, {
-		variables: {
-			limit: ITEMS_PER_PAGE,
-			offset: (currentPage - 1) * ITEMS_PER_PAGE,
-			ageMin: filters.ageMin !== '' ? Number(filters.ageMin) : null,
-			ageMax: filters.ageMax !== '' ? Number(filters.ageMax) : null,
-			fameMin: filters.fameMin !== '' ? Number(filters.fameMin) : null,
-			fameMax: filters.fameMax !== '' ? Number(filters.fameMax) : null,
-			distanceMax: filters.distanceMax !== '' ? Number(filters.distanceMax) : null,
-			tags: filters.tags.length > 0 ? filters.tags : null,
-			commonTagsMin: filters.commonTagsMin !== '' ? Number(filters.commonTagsMin) : null,
-			searchLat: filters.searchLat,
-			searchLng: filters.searchLng,
-			searchCity: filters.searchCity || null,
-			sortBy: filters.sortBy,
-			sortOrder: filters.sortOrder,
-		},
-		skip: !isAuthenticated || !user || !hasLocation,
-		fetchPolicy: 'cache-and-network',
-	});
+	const loadExplore = useCallback(async () => {
+		if (!isAuthenticated || !user || !hasLocation) return;
 
-	if (error) {
-		console.error('Erreur GraphQL Explore:', error);
-	}
+		setLoading(true);
+		setError(null);
+		try {
+			const response = await fetchExploreProfilesApi({
+				limit: ITEMS_PER_PAGE,
+				offset: (currentPage - 1) * ITEMS_PER_PAGE,
+				ageMin: filters.ageMin !== '' ? Number(filters.ageMin) : null,
+				ageMax: filters.ageMax !== '' ? Number(filters.ageMax) : null,
+				fameMin: filters.fameMin !== '' ? Number(filters.fameMin) : null,
+				fameMax: filters.fameMax !== '' ? Number(filters.fameMax) : null,
+				distanceMax: filters.distanceMax !== '' ? Number(filters.distanceMax) : null,
+				tags: filters.tags.length > 0 ? filters.tags : null,
+				commonTagsMin: filters.commonTagsMin !== '' ? Number(filters.commonTagsMin) : null,
+				searchLat: filters.searchLat,
+				searchLng: filters.searchLng,
+				searchCity: filters.searchCity || null,
+				sortBy: filters.sortBy,
+				sortOrder: filters.sortOrder,
+			});
+			setExploreProfiles(response.profiles);
+			setTotalCount(response.totalCount);
+		} catch (err) {
+			if (err instanceof ApiClientError) {
+				setError(err.message);
+			} else {
+				setError('Erreur lors du chargement des profils.');
+			}
+		} finally {
+			setLoading(false);
+		}
+	}, [isAuthenticated, user, hasLocation, currentPage, filters]);
+
+	useEffect(() => {
+		loadExplore();
+	}, [loadExplore]);
+
+	const handleAcceptGdpr = async () => {
+		setAcceptingGdpr(true);
+		try {
+			const updated = await updateGdprConsentApi({ consent: true });
+			setUserProfile(updated);
+		} finally {
+			setAcceptingGdpr(false);
+		}
+	};
 
 	if (!isAuthenticated) return <Navigate to="/login" replace />;
 	if (!user) return null;
 
-	const exploreProfiles = data?.exploreProfiles || [];
-	const totalCount = data?.exploreProfilesCount || 0;
 	const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
 
-	const gridProfiles: GridProfile[] = exploreProfiles.map((p: ExploreProfileNode) => ({
+	const gridProfiles: GridProfile[] = exploreProfiles.map((p) => ({
 		id: p.id.toString(),
 		firstname: p.firstname,
 		lastname: p.lastname,
@@ -89,7 +118,7 @@ function HomeContent() {
 						<button
 							type="button"
 							disabled={acceptingGdpr}
-							onClick={() => acceptGdpr({ variables: { consent: true } })}
+							onClick={handleAcceptGdpr}
 							className="shrink-0 cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white transition hover:bg-primary-hover disabled:opacity-50"
 						>
 							{acceptingGdpr ? 'Enregistrement...' : 'Accepter (RGPD)'}
@@ -116,7 +145,7 @@ function HomeContent() {
 
 						{error && (
 							<div className="mb-4 rounded-xl bg-red-100 p-4 text-center font-bold text-red-600">
-								Erreur de chargement: {error.message}
+								Erreur de chargement: {error}
 							</div>
 						)}
 

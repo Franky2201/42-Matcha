@@ -33,3 +33,9 @@ export function updateGdprConsentApi(payload: GdprConsentPayload): Promise<UserP
 		body: JSON.stringify(payload),
 	});
 }
+
+export function clearLocationApi(): Promise<UserProfile> {
+	return apiRequest<UserProfile>('/users/me/location', {
+		method: 'DELETE',
+	});
+}

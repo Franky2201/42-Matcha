@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useUser } from '../context/UserContext';
-import { updateLocationApi } from '../services/users';
+import { clearLocationApi, updateLocationApi } from '../services/users';
 
 interface NominatimAddress {
 	city?: string;
@@ -73,6 +73,7 @@ export function useLocationManager() {
 	const { setUserProfile } = useUser();
 	const [isLocating, setIsLocating] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
+	const [isClearing, setIsClearing] = useState(false);
 	const [locationError, setLocationError] = useState('');
 	const [locationSuccess, setLocationSuccess] = useState('');
 
@@ -179,12 +180,30 @@ export function useLocationManager() {
 		[clearFeedback, setUserProfile]
 	);
 
+	const removeLocation = useCallback(async (): Promise<boolean> => {
+		clearFeedback();
+		setIsClearing(true);
+		try {
+			const updated = await clearLocationApi();
+			setUserProfile(updated);
+			setLocationSuccess('Votre localisation a été supprimée.');
+			return true;
+		} catch {
+			setLocationError('Erreur lors de la suppression de la localisation.');
+			return false;
+		} finally {
+			setIsClearing(false);
+		}
+	}, [clearFeedback, setUserProfile]);
+
 	return {
 		isBusy: isLocating || isSaving,
+		isClearing,
 		locationError,
 		locationSuccess,
 		clearFeedback,
 		locateByGPS,
 		locateByCity,
+		removeLocation,
 	};
 }

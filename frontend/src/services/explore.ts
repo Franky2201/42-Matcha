@@ -1,27 +1,7 @@
-import { gql, type TypedDocumentNode } from '@apollo/client';
+import type { ExploreResponse } from '@matcha/shared';
+import { apiRequest } from './api';
 
-export interface ExploreProfileNode {
-	id: string;
-	firstname: string;
-	lastname: string;
-	age: number;
-	gender?: string | null;
-	fameRating: number;
-	distanceKm: number | null;
-	city?: string | null;
-	commonTagsCount: number;
-	tags: string[];
-	photos: string[];
-	latitude?: number | null;
-	longitude?: number | null;
-}
-
-export interface ExploreQueryData {
-	exploreProfilesCount: number;
-	exploreProfiles: ExploreProfileNode[];
-}
-
-export interface ExploreQueryVars {
+export interface ExploreQueryParams {
 	limit: number;
 	offset: number;
 	ageMin?: number | null;
@@ -38,64 +18,27 @@ export interface ExploreQueryVars {
 	sortOrder?: string | null;
 }
 
-export const EXPLORE_PROFILES_QUERY: TypedDocumentNode<ExploreQueryData, ExploreQueryVars> = gql`
-	query ExploreProfiles(
-		$limit: Int!
-		$offset: Int!
-		$ageMin: Int
-		$ageMax: Int
-		$fameMin: Float
-		$fameMax: Float
-		$distanceMax: Float
-		$tags: [String!]
-		$commonTagsMin: Int
-		$searchLat: Float
-		$searchLng: Float
-		$searchCity: String
-		$sortBy: String
-		$sortOrder: String
-	) {
-		exploreProfilesCount(
-			ageMin: $ageMin
-			ageMax: $ageMax
-			fameMin: $fameMin
-			fameMax: $fameMax
-			distanceMax: $distanceMax
-			tags: $tags
-			commonTagsMin: $commonTagsMin
-			searchLat: $searchLat
-			searchLng: $searchLng
-			searchCity: $searchCity
-		)
-		exploreProfiles(
-			limit: $limit
-			offset: $offset
-			ageMin: $ageMin
-			ageMax: $ageMax
-			fameMin: $fameMin
-			fameMax: $fameMax
-			distanceMax: $distanceMax
-			tags: $tags
-			commonTagsMin: $commonTagsMin
-			searchLat: $searchLat
-			searchLng: $searchLng
-			searchCity: $searchCity
-			sortBy: $sortBy
-			sortOrder: $sortOrder
-		) {
-			id
-			firstname
-			lastname
-			age
-			gender
-			fameRating
-			distanceKm
-			city
-			commonTagsCount
-			tags
-			photos
-			latitude
-			longitude
-		}
-	}
-`;
+export function fetchExploreProfilesApi(
+	params: ExploreQueryParams,
+): Promise<ExploreResponse> {
+	const searchParams = new URLSearchParams();
+	searchParams.set('limit', String(params.limit));
+	searchParams.set('offset', String(params.offset));
+
+	if (params.ageMin != null) searchParams.set('ageMin', String(params.ageMin));
+	if (params.ageMax != null) searchParams.set('ageMax', String(params.ageMax));
+	if (params.fameMin != null) searchParams.set('fameMin', String(params.fameMin));
+	if (params.fameMax != null) searchParams.set('fameMax', String(params.fameMax));
+	if (params.distanceMax != null) searchParams.set('distanceMax', String(params.distanceMax));
+	if (params.tags && params.tags.length > 0) searchParams.set('tags', params.tags.join(','));
+	if (params.commonTagsMin != null) searchParams.set('commonTagsMin', String(params.commonTagsMin));
+	if (params.searchLat != null) searchParams.set('searchLat', String(params.searchLat));
+	if (params.searchLng != null) searchParams.set('searchLng', String(params.searchLng));
+	if (params.searchCity) searchParams.set('searchCity', params.searchCity);
+	if (params.sortBy) searchParams.set('sortBy', params.sortBy);
+	if (params.sortOrder) searchParams.set('sortOrder', params.sortOrder);
+
+	return apiRequest<ExploreResponse>(`/explore?${searchParams.toString()}`, {
+		method: 'GET',
+	});
+}
