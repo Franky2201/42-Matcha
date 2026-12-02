@@ -90,11 +90,11 @@ export async function registerUser(rawInput: unknown): Promise<AuthPayload> {
 export async function loginUser(rawInput: unknown): Promise<AuthPayload> {
 	const parsed = loginSchema.safeParse(rawInput);
 	if (!parsed.success) {
-		throw new AuthError('Email ou mot de passe invalide', 400);
+		throw new AuthError("Nom d'utilisateur ou mot de passe invalide", 400);
 	}
 
-	const { email, password } = parsed.data;
-	const row = await findUserForLogin(email);
+	const { username, password } = parsed.data;
+	const row = await findUserForLogin(username);
 	if (!row || !row.password_hash) {
 		throw new AuthError('Identifiants incorrects', 401);
 	}

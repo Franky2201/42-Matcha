@@ -75,10 +75,10 @@ export function mapRowToUserProfile(row: PublicUserRow): UserProfile {
 	};
 }
 
-export async function findUserForLogin(email: string): Promise<AuthUserRow | null> {
+export async function findUserForLogin(username: string): Promise<AuthUserRow | null> {
 	const { rows } = await pool.query<AuthUserRow>(
-		`SELECT ${AUTH_USER_FIELDS} FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1`,
-		[email],
+		`SELECT ${AUTH_USER_FIELDS} FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1`,
+		[username],
 	);
 	return rows[0] ?? null;
 }
