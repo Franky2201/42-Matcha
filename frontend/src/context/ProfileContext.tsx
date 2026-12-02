@@ -1,12 +1,10 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useEffect, useState, type ReactNode } from 'react';
-import { useMutation } from '@apollo/client/react';
 import { useRealtime } from './RealtimeContext';
 import { useUser } from './UserContext';
 import { geocodeCityQuery } from '../hooks/useLocationManager';
-import { UPDATE_PROFILE_MUTATION } from '../services/profile';
-import { ME_QUERY, UPDATE_LOCATION_MUTATION } from '../services/user';
-import type { UpdateProfileMutation } from '../types/graphql';
+import { updateLocationApi, updateProfileApi } from '../services/users';
+import { ApiClientError } from '../services/api';
 
 export interface ProfileData {
 	firstname: string;
@@ -35,20 +33,8 @@ export interface ProfileContextType {
 export const ProfileContext = createContext<ProfileContextType | undefined>(undefined);
 
 export function ProfileProvider({ children }: { children: ReactNode }) {
-	const { user } = useUser();
+	const { user, setUserProfile } = useUser();
 	const { refreshRealtime } = useRealtime();
-	const [updateProfile, { loading: isSavingProfile }] =
-		useMutation<UpdateProfileMutation>(UPDATE_PROFILE_MUTATION, {
-			refetchQueries: [{ query: ME_QUERY }, 'ExploreProfiles'],
-			awaitRefetchQueries: true,
-		});
-	const [updateLocation, { loading: isSavingLocation }] = useMutation(
-		UPDATE_LOCATION_MUTATION,
-		{
-			refetchQueries: [{ query: ME_QUERY }, 'ExploreProfiles'],
-			awaitRefetchQueries: true,
-		}
-	);
 
 	const [formData, setFormData] = useState<ProfileData>({
 		firstname: '',
@@ -66,7 +52,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 
 	const [errors, setErrors] = useState<Record<string, string>>({});
 	const [successMessage, setSuccessMessage] = useState('');
-	const [isGeocoding, setIsGeocoding] = useState(false);
+	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	useEffect(() => {
 		if (user) {
@@ -149,13 +135,12 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 		setSuccessMessage('');
 		if (!validate()) return;
 
+		setIsSubmitting(true);
 		try {
 			const pendingCity = formData.locationCity.trim();
 			const currentCity = (user?.city || '').trim();
 			if (pendingCity && pendingCity !== currentCity) {
-				setIsGeocoding(true);
 				const resolved = await geocodeCityQuery(pendingCity);
-				setIsGeocoding(false);
 				if (!resolved) {
 					setErrors((prev) => ({
 						...prev,
@@ -163,14 +148,12 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 					}));
 					return;
 				}
-				await updateLocation({
-					variables: {
-						latitude: resolved.latitude,
-						longitude: resolved.longitude,
-						city: resolved.city,
-						locationConsent: true,
-					},
+				const locatedProfile = await updateLocationApi({
+					latitude: resolved.latitude,
+					longitude: resolved.longitude,
+					city: resolved.city,
 				});
+				setUserProfile(locatedProfile);
 			}
 
 			const newFiles = formData.photos.filter((p) => p instanceof File) as File[];
@@ -191,35 +174,31 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 				return null;
 			});
 
-			const response = await updateProfile({
-				variables: {
-					firstname: formData.firstname.trim(),
-					lastname: formData.lastname.trim(),
-					email: formData.email.trim(),
-					age: Number(formData.age),
-					gender: formData.gender || null,
-					preference: formData.preference || null,
-					biography: formData.biography.trim() || null,
-					tags: formData.tags,
-					newPhotos: newPhotosBase64.length > 0 ? newPhotosBase64 : null,
-					photoMapping: JSON.stringify(photoMapping),
-				},
+			const updatedProfile = await updateProfileApi({
+				firstname: formData.firstname.trim(),
+				lastname: formData.lastname.trim(),
+				email: formData.email.trim(),
+				age: Number(formData.age),
+				gender: formData.gender as 'male' | 'female',
+				preference: formData.preference as 'male' | 'female' | 'all',
+				biography: formData.biography.trim() || null,
+				tags: formData.tags,
+				newPhotos: newPhotosBase64.length > 0 ? newPhotosBase64 : null,
+				photoMapping,
 			});
 
-			const data = response.data;
-			if (data?.updateProfile?.user) {
-				await refreshRealtime();
-				setSuccessMessage('Profil mis à jour avec succès !');
-				window.scrollTo({ top: 0, behavior: 'smooth' });
-			} else {
-				setErrors({
-					global: data?.updateProfile?.message || 'Erreur lors de la sauvegarde.',
-				});
-			}
+			setUserProfile(updatedProfile);
+			await refreshRealtime();
+			setSuccessMessage('Profil mis à jour avec succès !');
+			window.scrollTo({ top: 0, behavior: 'smooth' });
 		} catch (err) {
-			console.error(err);
-			setIsGeocoding(false);
-			setErrors({ global: 'Erreur réseau lors de la sauvegarde du profil.' });
+			if (err instanceof ApiClientError) {
+				setErrors({ global: err.message });
+			} else {
+				setErrors({ global: 'Erreur réseau lors de la sauvegarde du profil.' });
+			}
+		} finally {
+			setIsSubmitting(false);
 		}
 	};
 
@@ -229,7 +208,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 				formData,
 				errors,
 				successMessage,
-				isSubmitting: isSavingProfile || isSavingLocation || isGeocoding,
+				isSubmitting,
 				updateField,
 				clearLocationFields,
 				submitForm,

@@ -1,10 +1,6 @@
 import { useCallback, useState } from 'react';
-import { useMutation } from '@apollo/client/react';
-import {
-	CLEAR_LOCATION_MUTATION,
-	ME_QUERY,
-	UPDATE_LOCATION_MUTATION,
-} from '../services/user';
+import { useUser } from '../context/UserContext';
+import { updateLocationApi } from '../services/users';
 
 interface NominatimAddress {
 	city?: string;
@@ -74,18 +70,11 @@ export async function geocodeCityQuery(
 }
 
 export function useLocationManager() {
+	const { setUserProfile } = useUser();
 	const [isLocating, setIsLocating] = useState(false);
+	const [isSaving, setIsSaving] = useState(false);
 	const [locationError, setLocationError] = useState('');
 	const [locationSuccess, setLocationSuccess] = useState('');
-
-	const [updateLocation, { loading: isSaving }] = useMutation(UPDATE_LOCATION_MUTATION, {
-		refetchQueries: [{ query: ME_QUERY }, 'ExploreProfiles'],
-		awaitRefetchQueries: true,
-	});
-	const [clearLocation, { loading: isClearing }] = useMutation(CLEAR_LOCATION_MUTATION, {
-		refetchQueries: [{ query: ME_QUERY }, 'ExploreProfiles'],
-		awaitRefetchQueries: true,
-	});
 
 	const clearFeedback = useCallback(() => {
 		setLocationError('');
@@ -117,14 +106,13 @@ export function useLocationManager() {
 				});
 
 				const city = await reverseGeocodeCity(coords.latitude, coords.longitude);
-				await updateLocation({
-					variables: {
-						latitude: coords.latitude,
-						longitude: coords.longitude,
-						city,
-						locationConsent: true,
-					},
+				setIsSaving(true);
+				const updated = await updateLocationApi({
+					latitude: coords.latitude,
+					longitude: coords.longitude,
+					city,
 				});
+				setUserProfile(updated);
 				setLocationSuccess(`Localisation enregistrée (${city}).`);
 				return true;
 			} catch (err) {
@@ -143,9 +131,10 @@ export function useLocationManager() {
 				return false;
 			} finally {
 				setIsLocating(false);
+				setIsSaving(false);
 			}
 		},
-		[clearFeedback, updateLocation]
+		[clearFeedback, setUserProfile]
 	);
 
 	const locateByCity = useCallback(
@@ -170,14 +159,13 @@ export function useLocationManager() {
 					return null;
 				}
 
-				await updateLocation({
-					variables: {
-						latitude: resolved.latitude,
-						longitude: resolved.longitude,
-						city: resolved.city,
-						locationConsent: true,
-					},
+				setIsSaving(true);
+				const updated = await updateLocationApi({
+					latitude: resolved.latitude,
+					longitude: resolved.longitude,
+					city: resolved.city,
 				});
+				setUserProfile(updated);
 				setLocationSuccess(`Localisation mise à jour : ${resolved.city}.`);
 				return resolved.city;
 			} catch {
@@ -185,31 +173,18 @@ export function useLocationManager() {
 				return null;
 			} finally {
 				setIsLocating(false);
+				setIsSaving(false);
 			}
 		},
-		[clearFeedback, updateLocation]
+		[clearFeedback, setUserProfile]
 	);
-
-	const removeLocation = useCallback(async (): Promise<boolean> => {
-		clearFeedback();
-		try {
-			await clearLocation();
-			setLocationSuccess('Votre localisation a été supprimée.');
-			return true;
-		} catch {
-			setLocationError('Erreur lors de la suppression de la localisation.');
-			return false;
-		}
-	}, [clearFeedback, clearLocation]);
 
 	return {
 		isBusy: isLocating || isSaving,
-		isClearing,
 		locationError,
 		locationSuccess,
 		clearFeedback,
 		locateByGPS,
 		locateByCity,
-		removeLocation,
 	};
 }
