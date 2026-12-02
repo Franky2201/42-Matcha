@@ -7,7 +7,7 @@ import { RegisterStepIdentity } from '../components/auth/RegisterStepIdentity';
 import { RegisterStepPreferences } from '../components/auth/RegisterStepPreferences';
 import { RegisterSuccess } from '../components/auth/RegisterSuccess';
 import { PrimaryButton, SecondaryButton } from '../components/ui/Button';
-import { useRegisterWizard } from '../hooks/useRegisterWizard';
+import { useRegister } from '../hooks/useRegister';
 
 export default function Register() {
 	const {
@@ -21,7 +21,7 @@ export default function Register() {
 		updateField,
 		prevStep,
 		handleSubmit,
-	} = useRegisterWizard();
+	} = useRegister();
 
 	if (isSuccess) {
 		return (

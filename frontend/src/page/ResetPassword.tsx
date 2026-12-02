@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
-import { useMutation } from '@apollo/client/react';
-import { RESET_PASSWORD_MUTATION } from '../services/user';
+import { ApiClientError } from '../services/api';
+import { resetPasswordApi } from '../services/auth';
 
 export default function ResetPassword() {
   const [searchParams] = useSearchParams();
@@ -12,10 +12,9 @@ export default function ResetPassword() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const [resetPasswordMutation, { loading }] = useMutation(RESET_PASSWORD_MUTATION);
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError('');
     setSuccess('');
@@ -30,27 +29,29 @@ export default function ResetPassword() {
       return;
     }
 
+    setLoading(true);
     try {
-      const { data } = await resetPasswordMutation({
-        variables: { token, newPassword: password }
-      });
-
-      if (data?.resetPassword.includes('succès')) {
-        setSuccess(data.resetPassword);
-        setTimeout(() => navigate('/login'), 3000);
+      const data = await resetPasswordApi({ token, newPassword: password });
+      setSuccess(data?.message || 'Mot de passe réinitialisé avec succès.');
+      setTimeout(() => navigate('/login'), 3000);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(err.message);
       } else {
-        setError(data?.resetPassword || 'Erreur lors de la réinitialisation.');
+        setError('Une erreur inattendue est survenue.');
       }
-    } catch {
-      setError('Une erreur inattendue est survenue.');
+    } finally {
+      setLoading(false);
     }
   };
 
   if (!token) {
     return (
-      <div className="min-h-screen bg-white flex flex-col items-center justify-center p-4">
-        <p className="text-red-600 mb-4">Lien invalide ou expiré.</p>
-        <Link to="/login" className="underline font-medium text-neutral-600 hover:text-neutral-800">Retour à la connexion</Link>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-white p-4">
+        <p className="mb-4 text-red-600">Lien invalide ou expiré.</p>
+        <Link to="/login" className="font-medium text-neutral-600 underline hover:text-neutral-800">
+          Retour à la connexion
+        </Link>
       </div>
     );
   }
@@ -63,72 +64,61 @@ export default function ResetPassword() {
             Nouveau mot de passe
           </h1>
 
-          {!token ? (
-            <div className="mt-6 flex flex-col gap-6">
-              <p className="font-medium text-base text-red-600">
-                Lien invalide ou expiré. Aucun jeton de sécurité trouvé dans l'URL.
-              </p>
-              <Link to="/login" className="underline font-medium text-neutral-600 hover:text-neutral-800">Retour à la connexion</Link>
+          <p className="mt-4 mb-6 text-base">
+            Choisissez un nouveau mot de passe sécurisé.
+          </p>
+
+          <form onSubmit={handleSubmit}>
+            {error && (
+              <div className="mb-4 rounded-xl bg-red-100 p-3 text-center text-sm font-medium text-red-600">
+                {error}
+              </div>
+            )}
+            {success && (
+              <div className="mb-4 rounded-xl bg-green-100 p-3 text-center text-sm font-medium text-green-600">
+                {success}
+              </div>
+            )}
+
+            <div className="space-y-4">
+              <div>
+                <p className="mb-2 block">Nouveau mot de passe</p>
+                <input
+                  className="block h-12 w-full appearance-none rounded-xl bg-white px-4 py-2 font-medium text-neutral-600 placeholder-neutral-400 duration-200 focus:outline-hidden focus:ring-2 focus:ring-neutral-300 sm:text-sm"
+                  id="password"
+                  placeholder="Votre nouveau mot de passe"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  type="password"
+                />
+              </div>
+              <div>
+                <p className="mb-2 block text-neutral-600">Confirmer le mot de passe</p>
+                <input
+                  className="block h-12 w-full appearance-none rounded-xl bg-white px-4 py-2 font-medium text-neutral-600 placeholder-neutral-400 duration-200 focus:outline-hidden focus:ring-2 focus:ring-neutral-300 sm:text-sm"
+                  id="confirmPassword"
+                  placeholder="Confirmez le mot de passe"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  type="password"
+                />
+              </div>
+
+              <div className="col-span-full pt-2">
+                <button
+                  className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-xl bg-primary px-5 py-3 font-medium text-white duration-200 hover:bg-primary-hover focus:ring-2 focus:ring-black focus:ring-offset-2 disabled:opacity-50"
+                  type="submit"
+                  disabled={loading}
+                >
+                  {loading ? 'Modification...' : 'Enregistrer'}
+                </button>
+              </div>
             </div>
-          ) : (
-            <>
-              <p className="mt-4 mb-6 text-base">
-                Choisissez un nouveau mot de passe sécurisé.
-              </p>
-
-              <form onSubmit={handleSubmit}>
-                {error && (
-                  <div className="mb-4 rounded-xl bg-red-100 p-3 text-center text-sm font-medium text-red-600">
-                    {error}
-                  </div>
-                )}
-                {success && (
-                  <div className="mb-4 rounded-xl bg-green-100 p-3 text-center text-sm font-medium text-green-600">
-                    {success}
-                  </div>
-                )}
-
-                <div className="space-y-4">
-                  <div>
-                    <p className="mb-2 block">Nouveau mot de passe</p>
-                    <input
-                      className="block h-12 w-full appearance-none rounded-xl bg-white px-4 py-2 font-medium text-neutral-600 placeholder-neutral-400 duration-200 focus:outline-hidden focus:ring-2 focus:ring-neutral-300 sm:text-sm"
-                      id="password"
-                      placeholder="Votre nouveau mot de passe"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                      minLength={8}
-                      type="password"
-                    />
-                  </div>
-                  <div>
-                    <p className="mb-2 block text-neutral-600">Confirmer le mot de passe</p>
-                    <input
-                      className="block h-12 w-full appearance-none rounded-xl bg-white px-4 py-2 font-medium text-neutral-600 placeholder-neutral-400 duration-200 focus:outline-hidden focus:ring-2 focus:ring-neutral-300 sm:text-sm"
-                      id="confirmPassword"
-                      placeholder="Confirmez le mot de passe"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      required
-                      minLength={8}
-                      type="password"
-                    />
-                  </div>
-
-                  <div className="col-span-full pt-2">
-                    <button
-                      className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-xl bg-primary px-5 py-3 font-medium text-white duration-200 hover:bg-primary-hover focus:ring-2 focus:ring-black focus:ring-offset-2 disabled:opacity-50"
-                      type="submit"
-                      disabled={loading}
-                    >
-                      {loading ? 'Modification...' : 'Enregistrer'}
-                    </button>
-                  </div>
-                </div>
-              </form>
-            </>
-          )}
+          </form>
         </div>
       </div>
     </section>

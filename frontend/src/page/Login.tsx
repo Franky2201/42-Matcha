@@ -1,23 +1,23 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useMutation } from '@apollo/client/react';
 import { AuthLayout } from '../components/auth/AuthLayout';
 import { OAuthButtons } from '../components/auth/OAuthButtons';
 import { PasswordVisibilityToggle } from '../components/auth/PasswordVisibilityToggle';
 import { PrimaryButton } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { useAuth } from '../hooks/useAuth';
-import { LOGIN_MUTATION } from '../services/auth';
+import { ApiClientError } from '../services/api';
+import { loginUserApi } from '../services/auth';
 
 export default function LoginPage() {
 	const [username, setUsername] = useState('');
 	const [password, setPassword] = useState('');
 	const [showPassword, setShowPassword] = useState(false);
 	const [error, setError] = useState('');
+	const [loading, setLoading] = useState(false);
 
 	const { login } = useAuth();
 	const navigate = useNavigate();
-	const [loginMutation, { loading }] = useMutation(LOGIN_MUTATION);
 
 	const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
@@ -29,20 +29,19 @@ export default function LoginPage() {
 			return;
 		}
 
+		setLoading(true);
 		try {
-			const { data } = await loginMutation({
-				variables: { username: cleanUsername, password },
-			});
-
-			const successMessage = data?.login?.message;
-			if (successMessage === 'Connexion réussie') {
-				login();
-				navigate('/');
+			await loginUserApi({ username: cleanUsername, password });
+			login();
+			navigate('/');
+		} catch (err) {
+			if (err instanceof ApiClientError) {
+				setError(err.message);
 			} else {
-				setError(successMessage || 'Erreur de connexion');
+				setError('Une erreur inattendue est survenue.');
 			}
-		} catch {
-			setError('Une erreur inattendue est survenue.');
+		} finally {
+			setLoading(false);
 		}
 	};
 

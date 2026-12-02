@@ -10,7 +10,7 @@ import { LocationRequiredGate } from '../components/home/LocationRequiredGate';
 import { useUser } from '../context/UserContext';
 import { FilterProvider, useFilter } from '../context/FilterContext';
 import { EXPLORE_PROFILES_QUERY, type ExploreProfileNode } from '../services/explore';
-import { UPDATE_GDPR_CONSENT_MUTATION } from '../services/user';
+import { UPDATE_GDPR_CONSENT_MUTATION } from '../services/users';
 import { getImageUrl } from '../utils/getImage';
 import type { GridProfile } from '../types/ui';
 
