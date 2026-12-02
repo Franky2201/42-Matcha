@@ -1,0 +1,9 @@
+{
+	"name": "matcha",
+	"private": true,
+	"workspaces": [
+		"shared",
+		"backend",
+		"frontend"
+	]
+}
