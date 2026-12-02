@@ -5,13 +5,15 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import type { ApiResponse } from '@matcha/shared';
 import { initWebSocket } from './ws.js';
+import { authRouter } from './modules/auth/auth.routes.js';
 
 const app = express();
 const PORT = Number(process.env.BACKEND_PORT) || 8000;
+const FRONTEND_PORT = process.env.FRONTEND_PORT || '5173';
 
 app.use(
 	cors({
-		origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+		origin: `http://localhost:${FRONTEND_PORT}`,
 		credentials: true,
 	}),
 );
@@ -25,6 +27,8 @@ app.get('/api/health', (_req, res) => {
 	};
 	res.json(payload);
 });
+
+app.use('/api/auth', authRouter);
 
 const server = http.createServer(app);
 initWebSocket(server);

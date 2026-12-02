@@ -3,6 +3,8 @@ import type { Server } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { WsClientEvent, WsServerEvent } from '@matcha/shared';
 import { pool } from './db/pool.js';
+import { extractTokenFromCookieHeader } from './middlewares/auth.middleware.js';
+import { verifyToken } from './modules/auth/auth.service.js';
 
 const onlineSockets = new Map<number, Set<WebSocket>>();
 
@@ -27,13 +29,19 @@ async function setUserOnlineStatus(userId: number, isOnline: boolean): Promise<v
 	);
 }
 
-// replace with auth jwt cookie session
 function extractUserIdFromRequest(req: IncomingMessage): number | null {
+	const cookieToken = extractTokenFromCookieHeader(req.headers.cookie);
+	if (cookieToken) {
+		return verifyToken(cookieToken);
+	}
+
 	const url = new URL(req.url || '', `http://${req.headers.host || 'localhost'}`);
-	const rawId = url.searchParams.get('userId');
-	if (!rawId) return null;
-	const parsed = Number(rawId);
-	return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+	const queryToken = url.searchParams.get('token');
+	if (queryToken) {
+		return verifyToken(queryToken);
+	}
+
+	return null;
 }
 
 export function initWebSocket(server: Server): WebSocketServer {

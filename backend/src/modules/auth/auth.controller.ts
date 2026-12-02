@@ -1,0 +1,76 @@
+import type { Request, Response } from 'express';
+import type { ApiResponse, AuthPayload, UserProfile } from '@matcha/shared';
+import {
+	AUTH_COOKIE_NAME,
+	type AuthenticatedRequest,
+} from '../../middlewares/auth.middleware.js';
+import {
+	AuthError,
+	getCurrentUser,
+	loginUser,
+	registerUser,
+} from './auth.service.js';
+
+function setAuthCookie(res: Response, token: string): void {
+	res.cookie(AUTH_COOKIE_NAME, token, {
+		httpOnly: true,
+		sameSite: 'lax',
+		secure: process.env.NODE_ENV === 'production',
+		maxAge: 7 * 24 * 60 * 60 * 1000,
+	});
+}
+
+function handleError(res: Response, err: unknown): void {
+	if (err instanceof AuthError) {
+		const body: ApiResponse<never> = { error: err.message };
+		res.status(err.statusCode).json(body);
+		return;
+	}
+	const body: ApiResponse<never> = { error: 'Erreur interne du serveur' };
+	res.status(500).json(body);
+}
+
+export async function registerHandler(req: Request, res: Response): Promise<void> {
+	try {
+		const payload = await registerUser(req.body);
+		setAuthCookie(res, payload.token);
+		const body: ApiResponse<AuthPayload> = { data: payload };
+		res.status(201).json(body);
+	} catch (err) {
+		handleError(res, err);
+	}
+}
+
+export async function loginHandler(req: Request, res: Response): Promise<void> {
+	try {
+		const payload = await loginUser(req.body);
+		setAuthCookie(res, payload.token);
+		const body: ApiResponse<AuthPayload> = { data: payload };
+		res.status(200).json(body);
+	} catch (err) {
+		handleError(res, err);
+	}
+}
+
+export function logoutHandler(_req: Request, res: Response): void {
+	res.clearCookie(AUTH_COOKIE_NAME);
+	const body: ApiResponse<{ loggedOut: boolean }> = { data: { loggedOut: true } };
+	res.status(200).json(body);
+}
+
+export async function meHandler(
+	req: AuthenticatedRequest,
+	res: Response,
+): Promise<void> {
+	try {
+		if (!req.userId) {
+			res.status(401).json({ error: 'Non authentifie' });
+			return;
+		}
+		const user = await getCurrentUser(req.userId);
+		const body: ApiResponse<UserProfile> = { data: user };
+		res.status(200).json(body);
+	} catch (err) {
+		handleError(res, err);
+	}
+}
