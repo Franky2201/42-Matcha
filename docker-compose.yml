@@ -32,6 +32,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     networks:
       - ft_network
     restart: always
@@ -52,6 +54,16 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      - ft_network
+
+  mailpit:
+    container_name: matcha-mailpit
+    image: axllent/mailpit:latest
+    restart: always
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+      - "${SMTP_PORT:-1025}:1025"
     networks:
       - ft_network
 
