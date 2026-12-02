@@ -37,6 +37,23 @@ export interface ExploreProfile {
 	longitude: number | null;
 }
 
+export interface ChatMessage {
+	id: number;
+	senderId: number;
+	receiverId: number;
+	content: string;
+	createdAt: string;
+}
+
+export type WsClientEvent =
+	| { type: 'chat:send'; receiverId: number; content: string }
+	| { type: 'presence:ping' };
+
+export type WsServerEvent =
+	| { type: 'chat:message'; message: ChatMessage }
+	| { type: 'presence:update'; userId: number; isOnline: boolean }
+	| { type: 'error'; message: string };
+
 export interface ApiResponse<T> {
 	data?: T;
 	message?: string;
