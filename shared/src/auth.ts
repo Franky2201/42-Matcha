@@ -18,9 +18,25 @@ export const loginSchema = z.object({
 	password: z.string().min(1),
 });
 
+export const forgotPasswordSchema = z.object({
+	email: z.string().trim().email(),
+});
+
+export const resetPasswordSchema = z.object({
+	token: z.string().trim().min(1),
+	newPassword: z.string().min(8).max(128),
+});
+
+export const verifyEmailSchema = z.object({
+	token: z.string().trim().min(1),
+});
+
 export type RegisterInput = z.input<typeof registerSchema>;
 export type RegisterPayload = z.infer<typeof registerSchema>;
 export type LoginPayload = z.infer<typeof loginSchema>;
+export type ForgotPasswordPayload = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordPayload = z.infer<typeof resetPasswordSchema>;
+export type VerifyEmailPayload = z.infer<typeof verifyEmailSchema>;
 
 export interface AuthPayload {
 	token: string;
