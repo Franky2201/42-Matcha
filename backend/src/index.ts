@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import type { ApiResponse } from '@matcha/shared';
 import { initWebSocket } from './ws.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { usersRouter } from './modules/users/users.routes.js';
 
 const app = express();
 const PORT = Number(process.env.BACKEND_PORT) || 8000;
@@ -29,6 +30,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/users', usersRouter);
 
 const server = http.createServer(app);
 initWebSocket(server);
