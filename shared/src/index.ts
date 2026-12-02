@@ -1,5 +1,6 @@
 export * from './auth.js';
 export * from './users.js';
+export * from './social.js';
 
 export interface ExploreProfile {
 	id: number;
@@ -17,11 +18,17 @@ export interface ExploreProfile {
 	longitude: number | null;
 }
 
+export interface ExploreResponse {
+	profiles: ExploreProfile[];
+	totalCount: number;
+}
+
 export interface ChatMessage {
 	id: number;
 	senderId: number;
 	receiverId: number;
 	content: string;
+	isRead: boolean;
 	createdAt: string;
 }
 
