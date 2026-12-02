@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery } from '@apollo/client/react';
+import type { ProfileSummary, SocialDashboardData } from '@matcha/shared';
 import {
-	MY_SOCIAL_DASHBOARD_QUERY,
-	UNBLOCK_USER_MUTATION,
-	type ProfileSummaryData,
+	fetchSocialDashboardApi,
+	unblockUserApi,
 } from '../../services/social';
 import { getImageUrl } from '../../utils/getImage';
 
@@ -14,10 +13,10 @@ function SummaryList({
 	actionLabel,
 	onAction,
 }: {
-	items: ProfileSummaryData[];
+	items: ProfileSummary[];
 	emptyText: string;
 	actionLabel?: string;
-	onAction?: (id: string) => void;
+	onAction?: (id: number) => void;
 }) {
 	if (items.length === 0) {
 		return (
@@ -75,23 +74,42 @@ export function SocialDashboard() {
 	const [likesTab, setLikesTab] = useState<'connections' | 'likers' | 'likes' | 'blocked'>(
 		'connections'
 	);
+	const [data, setData] = useState<SocialDashboardData | null>(null);
+	const [loading, setLoading] = useState(true);
 
-	const { data, loading, refetch } = useQuery(MY_SOCIAL_DASHBOARD_QUERY, {
-		fetchPolicy: 'cache-and-network',
-	});
-	const [unblockUser] = useMutation(UNBLOCK_USER_MUTATION);
+	const loadDashboard = useCallback(async () => {
+		try {
+			const result = await fetchSocialDashboardApi();
+			setData(result);
+		} catch {
+			setData({
+				visitors: [],
+				visitHistory: [],
+				connections: [],
+				likers: [],
+				likes: [],
+				blockedUsers: [],
+			});
+		} finally {
+			setLoading(false);
+		}
+	}, []);
 
-	const handleUnblock = async (userId: string) => {
-		await unblockUser({ variables: { userId } });
-		await refetch();
+	useEffect(() => {
+		loadDashboard();
+	}, [loadDashboard]);
+
+	const handleUnblock = async (userId: number) => {
+		await unblockUserApi(userId);
+		await loadDashboard();
 	};
 
-	const visitors = data?.myVisitors || [];
-	const visitHistory = data?.myVisitHistory || [];
-	const connections = data?.myConnections || [];
-	const likers = data?.myLikers || [];
-	const likes = data?.myLikes || [];
-	const blocked = data?.myBlockedUsers || [];
+	const visitors = data?.visitors ?? [];
+	const visitHistory = data?.visitHistory ?? [];
+	const connections = data?.connections ?? [];
+	const likers = data?.likers ?? [];
+	const likes = data?.likes ?? [];
+	const blocked = data?.blockedUsers ?? [];
 
 	return (
 		<div className="grid gap-6 sm:grid-cols-2">
@@ -102,18 +120,16 @@ export function SocialDashboard() {
 						<button
 							type="button"
 							onClick={() => setViewsTab('visitors')}
-							className={`cursor-pointer rounded-md px-2.5 py-1 transition ${
-								viewsTab === 'visitors' ? 'bg-primary text-white' : 'text-neutral-700'
-							}`}
+							className={`cursor-pointer rounded-md px-2.5 py-1 transition ${viewsTab === 'visitors' ? 'bg-primary text-white' : 'text-neutral-700'
+								}`}
 						>
 							Visiteurs ({visitors.length})
 						</button>
 						<button
 							type="button"
 							onClick={() => setViewsTab('history')}
-							className={`cursor-pointer rounded-md px-2.5 py-1 transition ${
-								viewsTab === 'history' ? 'bg-primary text-white' : 'text-neutral-700'
-							}`}
+							className={`cursor-pointer rounded-md px-2.5 py-1 transition ${viewsTab === 'history' ? 'bg-primary text-white' : 'text-neutral-700'
+								}`}
 						>
 							Mes visites ({visitHistory.length})
 						</button>
@@ -137,36 +153,32 @@ export function SocialDashboard() {
 						<button
 							type="button"
 							onClick={() => setLikesTab('connections')}
-							className={`cursor-pointer rounded-md px-2 py-1 transition ${
-								likesTab === 'connections' ? 'bg-primary text-white' : 'text-neutral-700'
-							}`}
+							className={`cursor-pointer rounded-md px-2 py-1 transition ${likesTab === 'connections' ? 'bg-primary text-white' : 'text-neutral-700'
+								}`}
 						>
 							Connectés ({connections.length})
 						</button>
 						<button
 							type="button"
 							onClick={() => setLikesTab('likers')}
-							className={`cursor-pointer rounded-md px-2 py-1 transition ${
-								likesTab === 'likers' ? 'bg-primary text-white' : 'text-neutral-700'
-							}`}
+							className={`cursor-pointer rounded-md px-2 py-1 transition ${likesTab === 'likers' ? 'bg-primary text-white' : 'text-neutral-700'
+								}`}
 						>
 							Reçus ({likers.length})
 						</button>
 						<button
 							type="button"
 							onClick={() => setLikesTab('likes')}
-							className={`cursor-pointer rounded-md px-2 py-1 transition ${
-								likesTab === 'likes' ? 'bg-primary text-white' : 'text-neutral-700'
-							}`}
+							className={`cursor-pointer rounded-md px-2 py-1 transition ${likesTab === 'likes' ? 'bg-primary text-white' : 'text-neutral-700'
+								}`}
 						>
 							Donnés ({likes.length})
 						</button>
 						<button
 							type="button"
 							onClick={() => setLikesTab('blocked')}
-							className={`cursor-pointer rounded-md px-2 py-1 transition ${
-								likesTab === 'blocked' ? 'bg-neutral-800 text-white' : 'text-neutral-700'
-							}`}
+							className={`cursor-pointer rounded-md px-2 py-1 transition ${likesTab === 'blocked' ? 'bg-neutral-800 text-white' : 'text-neutral-700'
+								}`}
 						>
 							Bloqués ({blocked.length})
 						</button>
