@@ -4,6 +4,10 @@ COMPOSE := docker compose -p $(PROJECT_NAME) -f docker-compose.yml
 GREEN := \033[0;32m
 NO_COLOR := \033[0m
 
+SEED_ARGS := $(filter-out seed,$(MAKECMDGOALS))
+SEED_COUNT := $(or $(firstword $(SEED_ARGS)),100)
+pass ?= Azerty12
+
 all: up
 
 help:
@@ -38,6 +42,13 @@ down:
 logs:
 	@$(COMPOSE) logs -f
 
+seed:
+	@$(COMPOSE) exec backend npx tsx --env-file-if-exists=.env backend/src/seed.ts $(SEED_COUNT) "$(pass)"
+
+ifneq ($(filter seed,$(MAKECMDGOALS)),)
+$(eval $(SEED_ARGS):;@:)
+endif
+
 clean:
 	@rm -rf frontend/dist backend/dist
 
@@ -47,4 +58,4 @@ fclean: clean
 
 re: fclean up
 
-.PHONY: all help typecheck lint up down logs clean fclean re
+.PHONY: all help typecheck lint up down logs seed clean fclean re
