@@ -22,13 +22,14 @@ services:
       dockerfile: backend/Dockerfile
     ports:
       - "${BACKEND_PORT:-8000}:8000"
+    env_file:
+      - .env
     volumes:
       - ./backend:/app/backend
       - ./shared:/app/shared
+      - ./.env:/app/.env:ro
       - ./tsconfig.base.json:/app/tsconfig.base.json
       - /app/node_modules
-    env_file:
-      - .env
     depends_on:
       db:
         condition: service_healthy
