@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQuery } from '@apollo/client/react';
+import type { ChatMessage, ConversationSummary } from '@matcha/shared';
 import { ArrowLeft, MessageCircle, Send, Sparkles } from 'lucide-react';
 import { Header } from '../components/Header';
 import { PrimaryButton, SecondaryButton } from '../components/ui/Button';
@@ -8,12 +8,12 @@ import { Input } from '../components/ui/Input';
 import { useRealtime } from '../context/RealtimeContext';
 import { useUser } from '../context/UserContext';
 import { useAuth } from '../hooks/useAuth';
+import { ApiClientError } from '../services/api';
 import {
-	CHAT_MESSAGES_QUERY,
-	MARK_MESSAGES_READ_MUTATION,
-	MY_CONVERSATIONS_QUERY,
-	SEND_MESSAGE_MUTATION,
-	type ConversationData,
+	fetchChatMessagesApi,
+	fetchConversationsApi,
+	markMessagesReadApi,
+	sendMessageApi,
 } from '../services/social';
 import { getImageUrl } from '../utils/getImage';
 
@@ -23,7 +23,7 @@ function ConversationItem({
 	isNewMatch,
 	onSelect,
 }: {
-	conv: ConversationData;
+	conv: ConversationSummary;
 	isActive: boolean;
 	isNewMatch: boolean;
 	onSelect: () => void;
@@ -73,8 +73,8 @@ function ConversationItem({
 
 				<p
 					className={`mt-0.5 truncate text-sm ${isNewMatch
-						? 'font-semibold text-primary'
-						: 'font-normal text-neutral-500'
+							? 'font-semibold text-primary'
+							: 'font-normal text-neutral-500'
 						}`}
 				>
 					{conv.lastMessage || 'Nouveau match'}
@@ -91,57 +91,77 @@ export default function ChatPage() {
 	const { user } = useUser();
 	const { refreshRealtime } = useRealtime();
 
+	const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+	const [convLoading, setConvLoading] = useState(true);
+	const [messages, setMessages] = useState<ChatMessage[]>([]);
 	const [messageInput, setMessageInput] = useState('');
+	const [sending, setSending] = useState(false);
 	const [sendError, setSendError] = useState('');
 	const messagesEndRef = useRef<HTMLDivElement>(null);
 
-	const {
-		data: convData,
-		loading: convLoading,
-		refetch: refetchConvs,
-	} = useQuery(MY_CONVERSATIONS_QUERY, {
-		skip: !isAuthenticated || !user,
-		pollInterval: 3000,
-		fetchPolicy: 'network-only',
-	});
+	const parsedParamId = paramUserId ? Number(paramUserId) : null;
+	const targetParamId =
+		parsedParamId !== null && Number.isInteger(parsedParamId) && parsedParamId > 0
+			? parsedParamId
+			: null;
 
-	const conversations = convData?.myConversations || [];
+	const loadConversations = useCallback(async () => {
+		if (!isAuthenticated || !user) return;
+		try {
+			const data = await fetchConversationsApi();
+			setConversations(data);
+		} finally {
+			setConvLoading(false);
+		}
+	}, [isAuthenticated, user]);
+
+	useEffect(() => {
+		loadConversations();
+		const interval = setInterval(loadConversations, 3000);
+		return () => clearInterval(interval);
+	}, [loadConversations]);
+
 	const newMatches = conversations.filter((c) => !c.lastMessage);
 	const startedChats = conversations.filter((c) => Boolean(c.lastMessage));
 
 	const activeConv =
-		conversations.find((c) => c.userId === paramUserId) ||
-		(!paramUserId && conversations.length > 0 ? conversations[0] : null);
-	const activeUserId = activeConv?.userId || null;
+		conversations.find((c) => c.userId === targetParamId) ||
+		(!targetParamId && conversations.length > 0 ? conversations[0] : null);
+	const activeUserId = activeConv?.userId ?? null;
 
-	const { data: msgData, refetch: refetchMessages } = useQuery(
-		CHAT_MESSAGES_QUERY,
-		{
-			variables: { userId: activeUserId || '' },
-			skip: !isAuthenticated || !activeUserId,
-			pollInterval: 2500,
-			fetchPolicy: 'network-only',
+	const loadMessages = useCallback(async () => {
+		if (!isAuthenticated || !activeUserId) {
+			setMessages([]);
+			return;
 		}
-	);
+		try {
+			const data = await fetchChatMessagesApi(activeUserId);
+			setMessages(data);
+		} catch {
+			setMessages([]);
+		}
+	}, [isAuthenticated, activeUserId]);
 
-	const [sendMessage, { loading: sending }] = useMutation(SEND_MESSAGE_MUTATION);
-	const [markMessagesRead] = useMutation(MARK_MESSAGES_READ_MUTATION);
+	useEffect(() => {
+		loadMessages();
+		if (!activeUserId) return;
+		const interval = setInterval(loadMessages, 2500);
+		return () => clearInterval(interval);
+	}, [loadMessages, activeUserId]);
 
-	const messages = msgData?.chatMessages || [];
 	const hasUnreadFromActive =
 		(activeConv?.unreadCount || 0) > 0 ||
 		messages.some((m) => m.senderId === activeUserId && !m.isRead);
 
 	useEffect(() => {
 		if (!activeUserId || !hasUnreadFromActive) return;
-		void markMessagesRead({ variables: { userId: activeUserId } }).then(async () => {
-			await Promise.all([refetchConvs(), refreshRealtime()]);
+		void markMessagesReadApi(activeUserId).then(async () => {
+			await Promise.all([loadConversations(), refreshRealtime()]);
 		});
 	}, [
 		activeUserId,
 		hasUnreadFromActive,
-		markMessagesRead,
-		refetchConvs,
+		loadConversations,
 		refreshRealtime,
 	]);
 
@@ -152,18 +172,24 @@ export default function ChatPage() {
 	if (!isAuthenticated) return <Navigate to="/login" replace />;
 	if (!user) return null;
 
-	const handleSend = async (e: React.FormEvent) => {
+	const handleSend = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		if (!activeUserId || !messageInput.trim()) return;
 		setSendError('');
+		setSending(true);
 		try {
-			await sendMessage({
-				variables: { userId: activeUserId, content: messageInput.trim() },
-			});
+			const created = await sendMessageApi(activeUserId, messageInput.trim());
 			setMessageInput('');
-			await Promise.all([refetchMessages(), refetchConvs()]);
+			setMessages((prev) => [...prev, created]);
+			await loadConversations();
 		} catch (err) {
-			setSendError((err as Error).message);
+			if (err instanceof ApiClientError) {
+				setSendError(err.message);
+			} else {
+				setSendError("Erreur lors de l'envoi du message.");
+			}
+		} finally {
+			setSending(false);
 		}
 	};
 
@@ -174,7 +200,6 @@ export default function ChatPage() {
 			<Header />
 
 			<div className="flex min-h-0 flex-1 overflow-hidden">
-				{/* Left Vertical Conversations & New Matches Sidebar */}
 				<aside
 					className={`${showMobileChat ? 'hidden md:flex' : 'flex'
 						} w-full shrink-0 flex-col border-r border-neutral-200 bg-white md:w-80 lg:w-96`}
@@ -245,7 +270,6 @@ export default function ChatPage() {
 					</div>
 				</aside>
 
-				{/* Main Centered Chat Area */}
 				<section
 					className={`${showMobileChat ? 'flex' : 'hidden md:flex'
 						} min-w-0 flex-1 flex-col bg-neutral-50/40`}
@@ -281,8 +305,8 @@ export default function ChatPage() {
 											<p className="flex items-center gap-1.5 text-sm font-medium text-neutral-500">
 												<span
 													className={`h-2 w-2 rounded-full ${activeConv.isOnline
-														? 'bg-emerald-500'
-														: 'bg-neutral-300'
+															? 'bg-emerald-500'
+															: 'bg-neutral-300'
 														}`}
 												/>
 												{activeConv.isOnline ? 'En ligne' : 'Hors ligne'}
@@ -314,8 +338,8 @@ export default function ChatPage() {
 												<div
 													key={msg.id}
 													className={`flex max-w-[80%] flex-col rounded-2xl px-5 py-3 text-base leading-relaxed shadow-xs ${isMine
-														? 'self-end bg-primary text-white'
-														: 'self-start border border-neutral-200 bg-white text-neutral-900'
+															? 'self-end bg-primary text-white'
+															: 'self-start border border-neutral-200 bg-white text-neutral-900'
 														}`}
 												>
 													<p
@@ -326,8 +350,8 @@ export default function ChatPage() {
 													</p>
 													<span
 														className={`mt-1 self-end text-xs ${isMine
-															? 'text-white/80'
-															: 'text-neutral-400'
+																? 'text-white/80'
+																: 'text-neutral-400'
 															}`}
 													>
 														{timeLabel}

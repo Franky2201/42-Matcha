@@ -6,10 +6,10 @@ import {
 } from '../auth/auth.repository.js';
 
 interface PublicProfileRow extends PublicUserRow {
-	last_seen: Date | string | null;
+	last_connection: Date | string | null;
 }
 
-const PROFILE_FIELDS = `
+const USER_FIELDS = `
 	id,
 	email,
 	username,
@@ -27,8 +27,12 @@ const PROFILE_FIELDS = `
 	photos,
 	is_verified,
 	is_online,
-	gdpr_consent,
-	last_seen
+	gdpr_consent
+`;
+
+const PUBLIC_PROFILE_FIELDS = `
+	${USER_FIELDS},
+	last_connection
 `;
 
 function mapRowToPublicProfile(row: PublicProfileRow): PublicUserProfile {
@@ -48,7 +52,7 @@ function mapRowToPublicProfile(row: PublicProfileRow): PublicUserProfile {
 		tags: row.tags ?? [],
 		photos: row.photos ?? [],
 		isOnline: Boolean(row.is_online),
-		lastSeen: row.last_seen ? new Date(row.last_seen).toISOString() : null,
+		lastSeen: row.last_connection ? new Date(row.last_connection).toISOString() : null,
 	};
 }
 
@@ -68,7 +72,7 @@ export async function findPublicProfileById(
 	viewerId: number,
 ): Promise<PublicUserProfile | null> {
 	const { rows } = await pool.query<PublicProfileRow>(
-		`SELECT ${PROFILE_FIELDS}
+		`SELECT ${PUBLIC_PROFILE_FIELDS}
 		 FROM users u
 		 WHERE u.id = $1
 		   AND u.is_verified = TRUE
@@ -90,7 +94,7 @@ export async function updateUserProfileInDb(
 		lastname: string;
 		email: string;
 		age: number;
-		gender: string;
+		gender: string | null;
 		preference: string;
 		biography: string | null;
 		tags: string[];
@@ -109,7 +113,7 @@ export async function updateUserProfileInDb(
 		     tags = $8::text[],
 		     photos = $9::text[]
 		 WHERE id = $10
-		 RETURNING ${PROFILE_FIELDS}`,
+		 RETURNING ${USER_FIELDS}`,
 		[
 			input.firstname,
 			input.lastname,
@@ -140,8 +144,21 @@ export async function updateUserLocationInDb(
 		     latitude = $2,
 		     longitude = $3
 		 WHERE id = $4
-		 RETURNING ${PROFILE_FIELDS}`,
+		 RETURNING ${USER_FIELDS}`,
 		[input.city, input.latitude, input.longitude, userId],
+	);
+	return mapRowToUserProfile(rows[0]);
+}
+
+export async function clearUserLocationInDb(userId: number): Promise<UserProfile> {
+	const { rows } = await pool.query<PublicUserRow>(
+		`UPDATE users
+		 SET city = NULL,
+		     latitude = NULL,
+		     longitude = NULL
+		 WHERE id = $1
+		 RETURNING ${USER_FIELDS}`,
+		[userId],
 	);
 	return mapRowToUserProfile(rows[0]);
 }
@@ -154,21 +171,8 @@ export async function updateUserGdprConsentInDb(
 		`UPDATE users
 		 SET gdpr_consent = $1
 		 WHERE id = $2
-		 RETURNING ${PROFILE_FIELDS}`,
+		 RETURNING ${USER_FIELDS}`,
 		[consent, userId],
-	);
-	return mapRowToUserProfile(rows[0]);
-}
-
-export async function clearUserLocationInDb(userId: number): Promise<UserProfile> {
-	const { rows } = await pool.query<PublicUserRow>(
-		`UPDATE users
-		 SET city = NULL,
-		     latitude = NULL,
-		     longitude = NULL
-		 WHERE id = $1
-		 RETURNING ${PROFILE_FIELDS}`,
-		[userId],
 	);
 	return mapRowToUserProfile(rows[0]);
 }

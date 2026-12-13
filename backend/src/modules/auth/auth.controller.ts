@@ -7,7 +7,9 @@ import {
 import {
 	AuthError,
 	getCurrentUser,
+	getFortyTwoAuthUrl,
 	loginUser,
+	loginWithFortyTwoCode,
 	registerUser,
 	requestPasswordReset,
 	resetUserPassword,
@@ -104,5 +106,33 @@ export async function resetPasswordHandler(req: Request, res: Response): Promise
 		res.status(200).json(body);
 	} catch (err) {
 		handleError(res, err);
+	}
+}
+
+export function fortyTwoLoginHandler(_req: Request, res: Response): void {
+	try {
+		const url = getFortyTwoAuthUrl();
+		res.redirect(url);
+	} catch (err) {
+		handleError(res, err);
+	}
+}
+
+export async function fortyTwoCallbackHandler(req: Request, res: Response): Promise<void> {
+	const frontendPort = process.env.FRONTEND_PORT || '5173';
+	const frontendUrl = `http://localhost:${frontendPort}`;
+	const code = typeof req.query.code === 'string' ? req.query.code : '';
+
+	if (!code) {
+		res.redirect(`${frontendUrl}/login?oauth_error=missing_code`);
+		return;
+	}
+
+	try {
+		const payload = await loginWithFortyTwoCode(code);
+		setAuthCookie(res, payload.token);
+		res.redirect(`${frontendUrl}/?oauth=success`);
+	} catch {
+		res.redirect(`${frontendUrl}/login?oauth_error=failed`);
 	}
 }

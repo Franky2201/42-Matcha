@@ -12,6 +12,7 @@ import {
 import { sendMail } from '../../utils/mailer.js';
 import {
 	createUser,
+	findOrCreateOAuthUser,
 	findUserByEmail,
 	findUserById,
 	findUserByUsername,
@@ -211,4 +212,83 @@ export async function resetUserPassword(rawInput: unknown): Promise<{ message: s
 	}
 
 	return { message: 'Mot de passe reinitialise avec succes.' };
+}
+
+export function getFortyTwoAuthUrl(): string {
+	const clientId = process.env.INTRA42_CLIENT_ID;
+	const redirectUri = process.env.INTRA42_REDIRECT_URI;
+	if (!clientId || !redirectUri) {
+		throw new AuthError('Configuration OAuth 42 manquante sur le serveur', 500);
+	}
+
+	const params = new URLSearchParams({
+		client_id: clientId,
+		redirect_uri: redirectUri,
+		response_type: 'code',
+		scope: 'public',
+	});
+
+	return `https://api.intra.42.fr/oauth/authorize?${params.toString()}`;
+}
+
+export async function loginWithFortyTwoCode(code: string): Promise<AuthPayload> {
+	const clientId = process.env.INTRA42_CLIENT_ID;
+	const clientSecret = process.env.INTRA42_CLIENT_SECRET;
+	const redirectUri = process.env.INTRA42_REDIRECT_URI;
+	if (!clientId || !clientSecret || !redirectUri) {
+		throw new AuthError('Configuration OAuth 42 manquante sur le serveur', 500);
+	}
+
+	const tokenRes = await fetch('https://api.intra.42.fr/oauth/token', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+		body: new URLSearchParams({
+			grant_type: 'authorization_code',
+			client_id: clientId,
+			client_secret: clientSecret,
+			code,
+			redirect_uri: redirectUri,
+		}),
+	});
+
+	if (!tokenRes.ok) {
+		throw new AuthError("Echec de l'echange du code OAuth 42", 401);
+	}
+
+	const tokenJson = (await tokenRes.json()) as { access_token?: string };
+	if (!tokenJson.access_token) {
+		throw new AuthError('Jeton OAuth 42 manquant', 401);
+	}
+
+	const profileRes = await fetch('https://api.intra.42.fr/v2/me', {
+		headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+	});
+
+	if (!profileRes.ok) {
+		throw new AuthError('Impossible de recuperer le profil 42', 401);
+	}
+
+	const intraUser = (await profileRes.json()) as {
+		email?: string;
+		login?: string;
+		first_name?: string;
+		last_name?: string;
+		image?: { link?: string | null };
+	};
+
+	if (!intraUser.email || !intraUser.login) {
+		throw new AuthError('Profil 42 incomplet', 400);
+	}
+
+	const userRow = await findOrCreateOAuthUser({
+		email: intraUser.email,
+		username: intraUser.login,
+		firstname: intraUser.first_name ?? intraUser.login,
+		lastname: intraUser.last_name ?? '42',
+		avatarUrl: intraUser.image?.link ?? null,
+	});
+
+	const user = mapRowToUserProfile(userRow);
+	const token = signToken(user.id, 'auth', '7d');
+	return { token, user };
 }

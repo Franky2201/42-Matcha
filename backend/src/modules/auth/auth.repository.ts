@@ -163,3 +163,53 @@ export async function updateUserPassword(userId: number, passwordHash: string): 
 	);
 	return (rowCount ?? 0) > 0;
 }
+
+export async function findOrCreateOAuthUser(input: {
+	email: string;
+	username: string;
+	firstname: string;
+	lastname: string;
+	avatarUrl?: string | null;
+}): Promise<PublicUserRow> {
+	const existingByEmail = await pool.query<PublicUserRow>(
+		`SELECT ${PUBLIC_USER_FIELDS} FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1`,
+		[input.email],
+	);
+	if (existingByEmail.rows[0]) {
+		await pool.query(
+			'UPDATE users SET is_verified = TRUE WHERE id = $1',
+			[existingByEmail.rows[0].id],
+		);
+		return { ...existingByEmail.rows[0], is_verified: true };
+	}
+
+	let candidateUsername = input.username.replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 30) || 'user42';
+	const existingUsername = await findUserByUsername(candidateUsername);
+	if (existingUsername) {
+		candidateUsername = `${candidateUsername.slice(0, 24)}_${Math.floor(1000 + Math.random() * 9000)}`;
+	}
+
+	const photos = input.avatarUrl ? [input.avatarUrl] : [];
+	const { rows } = await pool.query<PublicUserRow>(
+		`INSERT INTO users (
+			email,
+			username,
+			firstname,
+			lastname,
+			age,
+			preference,
+			photos,
+			is_verified
+		)
+		VALUES ($1, $2, $3, $4, 18, 'all', $5::text[], TRUE)
+		RETURNING ${PUBLIC_USER_FIELDS}`,
+		[
+			input.email.toLowerCase(),
+			candidateUsername,
+			input.firstname || candidateUsername,
+			input.lastname || '42',
+			photos,
+		],
+	);
+	return rows[0];
+}

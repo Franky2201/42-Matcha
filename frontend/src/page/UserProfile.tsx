@@ -1,19 +1,20 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQuery } from '@apollo/client/react';
+import type { PublicSocialProfile } from '@matcha/shared';
 import { ArrowLeft, Ban, Flag, Heart, HeartOff, MessageCircle } from 'lucide-react';
 import { Footer } from '../components/Footer';
 import { Header } from '../components/Header';
 import { PrimaryButton, SecondaryButton } from '../components/ui/Button';
 import { useUser } from '../context/UserContext';
 import { useAuth } from '../hooks/useAuth';
+import { ApiClientError } from '../services/api';
 import {
-	BLOCK_USER_MUTATION,
-	LIKE_USER_MUTATION,
-	REPORT_USER_MUTATION,
-	UNBLOCK_USER_MUTATION,
-	UNLIKE_USER_MUTATION,
-	USER_PROFILE_QUERY,
+	blockUserApi,
+	fetchSocialUserProfileApi,
+	likeUserApi,
+	reportUserApi,
+	unblockUserApi,
+	unlikeUserApi,
 } from '../services/social';
 import { getImageUrl } from '../utils/getImage';
 
@@ -45,6 +46,9 @@ export default function UserProfilePage() {
 	const { isAuthenticated } = useAuth();
 	const { user } = useUser();
 
+	const [profile, setProfile] = useState<PublicSocialProfile | null>(null);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState<string | null>(null);
 	const [selectedPhotoIdx, setSelectedPhotoIdx] = useState(0);
 	const [feedback, setFeedback] = useState<{
 		type: 'success' | 'error';
@@ -53,108 +57,146 @@ export default function UserProfilePage() {
 	const [showReportModal, setShowReportModal] = useState(false);
 	const [reportReason, setReportReason] = useState('Faux compte / Usurpation');
 
-	const { data, loading, error } = useQuery(USER_PROFILE_QUERY, {
-		variables: { userId: id || '', recordVisit: true },
-		skip: !isAuthenticated || !user || !id,
-		fetchPolicy: 'network-only',
-	});
+	const [liking, setLiking] = useState(false);
+	const [unliking, setUnliking] = useState(false);
+	const [blocking, setBlocking] = useState(false);
+	const [unblocking, setUnblocking] = useState(false);
+	const [reporting, setReporting] = useState(false);
 
-	const profile = data?.userProfile;
+	const targetId = Number(id);
 
-	const [likeUser, { loading: liking }] = useMutation(LIKE_USER_MUTATION);
-	const [unlikeUser, { loading: unliking }] = useMutation(UNLIKE_USER_MUTATION);
-	const [blockUser, { loading: blocking }] = useMutation(BLOCK_USER_MUTATION);
-	const [unblockUser, { loading: unblocking }] = useMutation(UNBLOCK_USER_MUTATION);
-	const [reportUser, { loading: reporting }] = useMutation(REPORT_USER_MUTATION);
+	const loadProfile = useCallback(async () => {
+		if (!isAuthenticated || !user || !Number.isInteger(targetId) || targetId <= 0) {
+			setLoading(false);
+			return;
+		}
+
+		setLoading(true);
+		setError(null);
+		try {
+			const data = await fetchSocialUserProfileApi(targetId, true);
+			setProfile(data);
+		} catch (err) {
+			if (err instanceof ApiClientError) {
+				setError(err.message);
+			} else {
+				setError('Profil introuvable.');
+			}
+		} finally {
+			setLoading(false);
+		}
+	}, [isAuthenticated, user, targetId]);
+
+	useEffect(() => {
+		loadProfile();
+	}, [loadProfile]);
 
 	if (!isAuthenticated) return <Navigate to="/login" replace />;
 	if (!user) return null;
-	if (!id) return <Navigate to="/" replace />;
+	if (!id || !Number.isInteger(targetId) || targetId <= 0) return <Navigate to="/" replace />;
 
 	const userHasPhoto = user.photos.length > 0;
 	const normalizedUserTags = new Set(user.tags.map((t) => t.toLowerCase()));
 
 	const handleLike = async () => {
 		setFeedback(null);
+		setLiking(true);
 		try {
-			const res = await likeUser({ variables: { userId: id } });
-			const payload = res.data?.likeUser;
-			if (payload) {
-				setFeedback({
-					type: payload.success ? 'success' : 'error',
-					text: payload.message,
-				});
-			}
-		} catch (e) {
-			setFeedback({ type: 'error', text: (e as Error).message });
+			const payload = await likeUserApi(targetId);
+			if (payload.profile) setProfile(payload.profile);
+			setFeedback({
+				type: payload.success ? 'success' : 'error',
+				text: payload.message,
+			});
+		} catch (err) {
+			setFeedback({
+				type: 'error',
+				text: err instanceof ApiClientError ? err.message : 'Une erreur est survenue.',
+			});
+		} finally {
+			setLiking(false);
 		}
 	};
 
 	const handleUnlike = async () => {
 		setFeedback(null);
+		setUnliking(true);
 		try {
-			const res = await unlikeUser({ variables: { userId: id } });
-			const payload = res.data?.unlikeUser;
-			if (payload) {
-				setFeedback({
-					type: payload.success ? 'success' : 'error',
-					text: payload.message,
-				});
-			}
-		} catch (e) {
-			setFeedback({ type: 'error', text: (e as Error).message });
+			const payload = await unlikeUserApi(targetId);
+			if (payload.profile) setProfile(payload.profile);
+			setFeedback({
+				type: payload.success ? 'success' : 'error',
+				text: payload.message,
+			});
+		} catch (err) {
+			setFeedback({
+				type: 'error',
+				text: err instanceof ApiClientError ? err.message : 'Une erreur est survenue.',
+			});
+		} finally {
+			setUnliking(false);
 		}
 	};
 
 	const handleBlock = async () => {
 		setFeedback(null);
+		setBlocking(true);
 		try {
-			const res = await blockUser({ variables: { userId: id } });
-			const payload = res.data?.blockUser;
-			if (payload) {
-				setFeedback({
-					type: payload.success ? 'success' : 'error',
-					text: payload.message,
-				});
-			}
-		} catch (e) {
-			setFeedback({ type: 'error', text: (e as Error).message });
+			const payload = await blockUserApi(targetId);
+			if (payload.profile) setProfile(payload.profile);
+			setFeedback({
+				type: payload.success ? 'success' : 'error',
+				text: payload.message,
+			});
+		} catch (err) {
+			setFeedback({
+				type: 'error',
+				text: err instanceof ApiClientError ? err.message : 'Une erreur est survenue.',
+			});
+		} finally {
+			setBlocking(false);
 		}
 	};
 
 	const handleUnblock = async () => {
 		setFeedback(null);
+		setUnblocking(true);
 		try {
-			const res = await unblockUser({ variables: { userId: id } });
-			const payload = res.data?.unblockUser;
-			if (payload) {
-				setFeedback({
-					type: payload.success ? 'success' : 'error',
-					text: payload.message,
-				});
-			}
-		} catch (e) {
-			setFeedback({ type: 'error', text: (e as Error).message });
+			const payload = await unblockUserApi(targetId);
+			if (payload.profile) setProfile(payload.profile);
+			setFeedback({
+				type: payload.success ? 'success' : 'error',
+				text: payload.message,
+			});
+		} catch (err) {
+			setFeedback({
+				type: 'error',
+				text: err instanceof ApiClientError ? err.message : 'Une erreur est survenue.',
+			});
+		} finally {
+			setUnblocking(false);
 		}
 	};
 
-	const handleReportSubmit = async (e: React.FormEvent) => {
+	const handleReportSubmit = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		setFeedback(null);
+		setReporting(true);
 		try {
-			const res = await reportUser({
-				variables: { userId: id, reason: reportReason },
-			});
-			const payload = res.data?.reportUser;
+			const payload = await reportUserApi(targetId, reportReason);
 			setShowReportModal(false);
-			if (payload) {
-				setFeedback({
-					type: payload.success ? 'success' : 'error',
-					text: payload.message,
-				});
-			}
-		} catch (e) {
-			setFeedback({ type: 'error', text: (e as Error).message });
+			if (payload.profile) setProfile(payload.profile);
+			setFeedback({
+				type: payload.success ? 'success' : 'error',
+				text: payload.message,
+			});
+		} catch (err) {
+			setFeedback({
+				type: 'error',
+				text: err instanceof ApiClientError ? err.message : 'Une erreur est survenue.',
+			});
+		} finally {
+			setReporting(false);
 		}
 	};
 
@@ -186,7 +228,7 @@ export default function UserProfilePage() {
 					</div>
 				) : error || !profile ? (
 					<div className="rounded-3xl border border-red-200 bg-red-50 p-8 text-center font-semibold text-red-600">
-						{error ? error.message : 'Profil introuvable.'}
+						{error || 'Profil introuvable.'}
 					</div>
 				) : (
 					<div className="flex flex-col gap-6">
@@ -241,7 +283,6 @@ export default function UserProfilePage() {
 						)}
 
 						<div className="grid gap-8 lg:grid-cols-12">
-							{/* Left column: Photos & discreet Report/Block actions */}
 							<div className="flex flex-col gap-4 lg:col-span-5">
 								<div className="relative aspect-[3/4] w-full overflow-hidden rounded-3xl border border-neutral-200/80 bg-white shadow-xs">
 									<img
@@ -314,7 +355,6 @@ export default function UserProfilePage() {
 								)}
 							</div>
 
-							{/* Right column: Full Details & MATCH / DM Actions */}
 							<div className="flex flex-col gap-6 lg:col-span-7">
 								<section className="rounded-3xl border border-neutral-200/80 bg-white p-6 shadow-xs sm:p-8">
 									<div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-100 pb-5">
@@ -424,7 +464,6 @@ export default function UserProfilePage() {
 									</div>
 								</section>
 
-								{/* Large MATCH & DM Buttons */}
 								{!profile.isBlockedByMe && !profile.hasBlockedMe && (
 									<section className="rounded-3xl border border-neutral-200/80 bg-white p-6 shadow-xs">
 										<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

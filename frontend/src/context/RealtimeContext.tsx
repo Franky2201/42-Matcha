@@ -8,26 +8,25 @@ import {
 	useState,
 	type ReactNode,
 } from 'react';
-import { useApolloClient, useMutation } from '@apollo/client/react';
+import type { NotificationItem } from '@matcha/shared';
 import { Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useUser } from './UserContext';
 import {
-	MARK_NOTIFICATION_READ_MUTATION,
-	MARK_NOTIFICATIONS_READ_MUTATION,
-	REALTIME_STATUS_QUERY,
-	type NotificationData,
+	fetchRealtimeStatusApi,
+	markNotificationReadApi,
+	markNotificationsReadApi,
 } from '../services/social';
 import { getImageUrl } from '../utils/getImage';
 
 interface RealtimeContextType {
 	unreadNotificationsCount: number;
 	unreadMessagesCount: number;
-	notifications: NotificationData[];
+	notifications: NotificationItem[];
 	refreshRealtime: () => Promise<void>;
 	markAllNotificationsRead: () => Promise<void>;
-	markNotificationRead: (notificationId: string) => Promise<void>;
+	markNotificationRead: (notificationId: number) => Promise<void>;
 }
 
 const RealtimeContext = createContext<RealtimeContextType | undefined>(undefined);
@@ -47,28 +46,20 @@ const NOTIFICATION_TITLES: Record<string, string> = {
 export function RealtimeProvider({ children }: { children: ReactNode }) {
 	const { isAuthenticated } = useAuth();
 	const { user } = useUser();
-	const client = useApolloClient();
 	const navigate = useNavigate();
 
 	const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
 	const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
-	const [notifications, setNotifications] = useState<NotificationData[]>([]);
-	const [toasts, setToasts] = useState<NotificationData[]>([]);
+	const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+	const [toasts, setToasts] = useState<NotificationItem[]>([]);
 
 	const initializedRef = useRef(false);
-	const seenNotifIdsRef = useRef<Set<string>>(new Set());
-
-	const [markAllMutation] = useMutation(MARK_NOTIFICATIONS_READ_MUTATION);
-	const [markOneMutation] = useMutation(MARK_NOTIFICATION_READ_MUTATION);
+	const seenNotifIdsRef = useRef<Set<number>>(new Set());
 
 	const fetchStatus = useCallback(async () => {
 		if (!isAuthenticated || !user) return;
 		try {
-			const res = await client.query({
-				query: REALTIME_STATUS_QUERY,
-				fetchPolicy: 'network-only',
-			});
-			const summary = res.data?.realtimeStatus;
+			const summary = await fetchRealtimeStatusApi();
 			if (!summary) return;
 
 			setUnreadNotificationsCount(summary.unreadNotificationsCount);
@@ -81,7 +72,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
 				const dismissedId = sessionStorage.getItem(DISMISSED_COMPLETE_PROFILE_KEY);
 				const pendingProfileNotif = summary.recentNotifications.find(
-					(n) => n.type === 'complete_profile' && !n.isRead && n.id !== dismissedId
+					(n) =>
+						n.type === 'complete_profile' &&
+						!n.isRead &&
+						String(n.id) !== dismissedId
 				);
 				if (pendingProfileNotif) {
 					setToasts((prev) =>
@@ -107,9 +101,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 				});
 			}
 		} catch {
-			// Silent polling error tolerance
+			return;
 		}
-	}, [client, isAuthenticated, user]);
+	}, [isAuthenticated, user]);
 
 	useEffect(() => {
 		if (!isAuthenticated || !user) {
@@ -132,19 +126,19 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 	}, [fetchStatus, isAuthenticated, user]);
 
 	const markAllNotificationsRead = useCallback(async () => {
-		await markAllMutation();
+		await markNotificationsReadApi();
 		await fetchStatus();
-	}, [fetchStatus, markAllMutation]);
+	}, [fetchStatus]);
 
 	const markNotificationRead = useCallback(
-		async (notificationId: string) => {
-			await markOneMutation({ variables: { notificationId } });
+		async (notificationId: number) => {
+			await markNotificationReadApi(notificationId);
 			await fetchStatus();
 		},
-		[fetchStatus, markOneMutation]
+		[fetchStatus]
 	);
 
-	const handleToastClick = async (toast: NotificationData) => {
+	const handleToastClick = async (toast: NotificationItem) => {
 		setToasts((prev) => prev.filter((t) => t.id !== toast.id));
 		if (!toast.isRead) {
 			void markNotificationRead(toast.id);
@@ -158,9 +152,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 		}
 	};
 
-	const dismissToast = (toast: NotificationData) => {
+	const dismissToast = (toast: NotificationItem) => {
 		if (toast.type === 'complete_profile') {
-			sessionStorage.setItem(DISMISSED_COMPLETE_PROFILE_KEY, toast.id);
+			sessionStorage.setItem(DISMISSED_COMPLETE_PROFILE_KEY, String(toast.id));
 		}
 		setToasts((prev) => prev.filter((t) => t.id !== toast.id));
 	};

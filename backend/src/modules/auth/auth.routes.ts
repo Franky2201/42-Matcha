@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import {
 	forgotPasswordHandler,
+	fortyTwoCallbackHandler,
+	fortyTwoLoginHandler,
 	loginHandler,
 	logoutHandler,
 	meHandler,
@@ -18,4 +20,6 @@ authRouter.post('/logout', logoutHandler);
 authRouter.post('/verify-email', verifyEmailHandler);
 authRouter.post('/forgot-password', forgotPasswordHandler);
 authRouter.post('/reset-password', resetPasswordHandler);
+authRouter.get('/login/42', fortyTwoLoginHandler);
+authRouter.get('/callback/42', fortyTwoCallbackHandler);
 authRouter.get('/me', requireAuth, meHandler);
