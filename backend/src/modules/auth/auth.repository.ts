@@ -176,11 +176,20 @@ export async function findOrCreateOAuthUser(input: {
 		[input.email],
 	);
 	if (existingByEmail.rows[0]) {
+		const existing = existingByEmail.rows[0];
+		const hasLocalPhoto = Array.isArray(existing.photos) && existing.photos.some((p) => p.startsWith('/uploads/'));
+		const nextPhotos =
+			input.avatarUrl && !hasLocalPhoto
+				? [input.avatarUrl, ...(existing.photos ?? [])].slice(0, 5)
+				: (existing.photos ?? []);
+
 		await pool.query(
-			'UPDATE users SET is_verified = TRUE WHERE id = $1',
-			[existingByEmail.rows[0].id],
+			`UPDATE users
+			 SET is_verified = TRUE, photos = $2::text[]
+			 WHERE id = $1`,
+			[existing.id, nextPhotos],
 		);
-		return { ...existingByEmail.rows[0], is_verified: true };
+		return { ...existing, is_verified: true, photos: nextPhotos };
 	}
 
 	let candidateUsername = input.username.replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 30) || 'user42';

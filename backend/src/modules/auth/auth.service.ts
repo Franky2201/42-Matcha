@@ -1,5 +1,8 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import {
 	forgotPasswordSchema,
 	loginSchema,
@@ -21,6 +24,48 @@ import {
 	markUserAsVerified,
 	updateUserPassword,
 } from './auth.repository.js';
+
+const AVATAR_MIME_TO_EXT: Record<string, string> = {
+	'image/jpeg': 'jpg',
+	'image/jpg': 'jpg',
+	'image/png': 'png',
+	'image/webp': 'webp',
+};
+
+async function downloadFortyTwoAvatar(
+	imageUrl: string | null | undefined,
+	accessToken: string,
+): Promise<string | null> {
+	if (!imageUrl) return null;
+
+	try {
+		let res = await fetch(imageUrl);
+		if (!res.ok) {
+			res = await fetch(imageUrl, {
+				headers: { Authorization: `Bearer ${accessToken}` },
+			});
+		}
+		if (!res.ok) return null;
+
+		const contentType = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+		const ext = AVATAR_MIME_TO_EXT[contentType] ?? 'jpg';
+		const buffer = Buffer.from(await res.arrayBuffer());
+		if (buffer.byteLength === 0 || buffer.byteLength > 5 * 1024 * 1024) {
+			return null;
+		}
+
+		const uploadsDir = path.resolve(process.cwd(), 'uploads');
+		await fs.mkdir(uploadsDir, { recursive: true });
+
+		const filename = `oauth42_${crypto.randomUUID()}.${ext}`;
+		await fs.writeFile(path.join(uploadsDir, filename), buffer);
+
+		return `/uploads/${filename}`;
+	} catch (err) {
+		console.error('42 avatar download failed:', err);
+		return null;
+	}
+}
 
 export class AuthError extends Error {
 	statusCode: number;
@@ -252,6 +297,8 @@ export async function loginWithFortyTwoCode(code: string): Promise<AuthPayload> 
 	});
 
 	if (!tokenRes.ok) {
+		const details = await tokenRes.text();
+		console.error('42 token exchange failed:', tokenRes.status, details);
 		throw new AuthError("Echec de l'echange du code OAuth 42", 401);
 	}
 
@@ -280,12 +327,17 @@ export async function loginWithFortyTwoCode(code: string): Promise<AuthPayload> 
 		throw new AuthError('Profil 42 incomplet', 400);
 	}
 
+	const localAvatar = await downloadFortyTwoAvatar(
+		intraUser.image?.link,
+		tokenJson.access_token,
+	);
+
 	const userRow = await findOrCreateOAuthUser({
 		email: intraUser.email,
 		username: intraUser.login,
 		firstname: intraUser.first_name ?? intraUser.login,
 		lastname: intraUser.last_name ?? '42',
-		avatarUrl: intraUser.image?.link ?? null,
+		avatarUrl: localAvatar,
 	});
 
 	const user = mapRowToUserProfile(userRow);
