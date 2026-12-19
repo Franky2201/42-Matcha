@@ -3,6 +3,8 @@ import {
 	forgotPasswordHandler,
 	fortyTwoCallbackHandler,
 	fortyTwoLoginHandler,
+	googleCallbackHandler,
+	googleLoginHandler,
 	loginHandler,
 	logoutHandler,
 	meHandler,
@@ -22,4 +24,6 @@ authRouter.post('/forgot-password', forgotPasswordHandler);
 authRouter.post('/reset-password', resetPasswordHandler);
 authRouter.get('/login/42', fortyTwoLoginHandler);
 authRouter.get('/callback/42', fortyTwoCallbackHandler);
+authRouter.get('/login/google', googleLoginHandler);
+authRouter.get('/callback/google', googleCallbackHandler);
 authRouter.get('/me', requireAuth, meHandler);

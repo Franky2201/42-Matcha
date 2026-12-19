@@ -6,10 +6,14 @@ import {
 } from '../../middlewares/auth.middleware.js';
 import {
 	AuthError,
+	createGoogleOAuthState,
 	getCurrentUser,
 	getFortyTwoAuthUrl,
+	getGoogleAuthUrl,
+	getGoogleOAuthStateCookieName,
 	loginUser,
 	loginWithFortyTwoCode,
+	loginWithGoogleCode,
 	registerUser,
 	requestPasswordReset,
 	resetUserPassword,
@@ -133,6 +137,65 @@ export async function fortyTwoCallbackHandler(req: Request, res: Response): Prom
 		setAuthCookie(res, payload.token);
 		res.redirect(`${frontendUrl}/?oauth=success`);
 	} catch {
+		res.redirect(`${frontendUrl}/login?oauth_error=failed`);
+	}
+}
+
+function setGoogleStateCookie(res: Response, state: string): void {
+	res.cookie(getGoogleOAuthStateCookieName(), state, {
+		httpOnly: true,
+		sameSite: 'lax',
+		secure: process.env.NODE_ENV === 'production' && process.env.HTTPS === 'true',
+		path: '/api/auth/callback/google',
+		maxAge: 10 * 60 * 1000,
+	});
+}
+
+function clearGoogleStateCookie(res: Response): void {
+	res.clearCookie(getGoogleOAuthStateCookieName(), {
+		httpOnly: true,
+		sameSite: 'lax',
+		secure: process.env.NODE_ENV === 'production' && process.env.HTTPS === 'true',
+		path: '/api/auth/callback/google',
+	});
+}
+
+export function googleLoginHandler(_req: Request, res: Response): void {
+	try {
+		const state = createGoogleOAuthState();
+		setGoogleStateCookie(res, state);
+		const url = getGoogleAuthUrl(state);
+		res.redirect(url);
+	} catch (err) {
+		handleError(res, err);
+	}
+}
+
+export async function googleCallbackHandler(req: Request, res: Response): Promise<void> {
+	const frontendPort = process.env.FRONTEND_PORT || '5173';
+	const frontendUrl = `http://localhost:${frontendPort}`;
+	const code = typeof req.query.code === 'string' ? req.query.code : '';
+	const state = typeof req.query.state === 'string' ? req.query.state : '';
+	const storedState = req.cookies?.[getGoogleOAuthStateCookieName()];
+
+	clearGoogleStateCookie(res);
+
+	if (!code) {
+		res.redirect(`${frontendUrl}/login?oauth_error=missing_code`);
+		return;
+	}
+
+	if (!state || !storedState || state !== storedState) {
+		res.redirect(`${frontendUrl}/login?oauth_error=invalid_state`);
+		return;
+	}
+
+	try {
+		const payload = await loginWithGoogleCode(code);
+		setAuthCookie(res, payload.token);
+		res.redirect(`${frontendUrl}/?oauth=success`);
+	} catch (err) {
+		console.error('Google OAuth callback error:', err);
 		res.redirect(`${frontendUrl}/login?oauth_error=failed`);
 	}
 }
