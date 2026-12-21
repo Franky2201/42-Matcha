@@ -1,10 +1,8 @@
 import { Router } from 'express';
 import {
+	createOAuthCallbackHandler,
+	createOAuthLoginHandler,
 	forgotPasswordHandler,
-	fortyTwoCallbackHandler,
-	fortyTwoLoginHandler,
-	googleCallbackHandler,
-	googleLoginHandler,
 	loginHandler,
 	logoutHandler,
 	meHandler,
@@ -22,8 +20,8 @@ authRouter.post('/logout', logoutHandler);
 authRouter.post('/verify-email', verifyEmailHandler);
 authRouter.post('/forgot-password', forgotPasswordHandler);
 authRouter.post('/reset-password', resetPasswordHandler);
-authRouter.get('/login/42', fortyTwoLoginHandler);
-authRouter.get('/callback/42', fortyTwoCallbackHandler);
-authRouter.get('/login/google', googleLoginHandler);
-authRouter.get('/callback/google', googleCallbackHandler);
+authRouter.get('/login/42', createOAuthLoginHandler('42'));
+authRouter.get('/callback/42', createOAuthCallbackHandler('42'));
+authRouter.get('/login/google', createOAuthLoginHandler('google'));
+authRouter.get('/callback/google', createOAuthCallbackHandler('google'));
 authRouter.get('/me', requireAuth, meHandler);

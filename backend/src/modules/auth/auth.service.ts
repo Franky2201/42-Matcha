@@ -15,187 +15,28 @@ import {
 import { sendMail } from '../../utils/mailer.js';
 import {
 	createUser,
-	findOrCreateOAuthUser,
 	findUserByEmail,
 	findUserById,
 	findUserByUsername,
 	findUserForLogin,
+	findUserForOAuth,
 	mapRowToUserProfile,
 	markUserAsVerified,
 	updateUserPassword,
-	findOrCreateGoogleUser,
+	upsertOAuthUser,
+	type OAuthProvider,
+	type PublicUserRow,
 } from './auth.repository.js';
 
-const GOOGLE_OAUTH_STATE_COOKIE = 'matcha_google_oauth_state';
+export const OAUTH_STATE_COOKIE_NAME = 'matcha_oauth_state';
+const MAX_PASSWORD_BYTES = 72;
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 const AVATAR_MIME_TO_EXT: Record<string, string> = {
 	'image/jpeg': 'jpg',
 	'image/jpg': 'jpg',
 	'image/png': 'png',
 	'image/webp': 'webp',
 };
-
-export function createGoogleOAuthState(): string {
-	return crypto.randomBytes(24).toString('hex');
-}
-
-export function getGoogleOAuthStateCookieName(): string {
-	return GOOGLE_OAUTH_STATE_COOKIE;
-}
-
-export function getGoogleAuthUrl(state: string): string {
-	const clientId = process.env.GOOGLE_CLIENT_ID;
-	const redirectUri = process.env.GOOGLE_REDIRECT_URI;
-	if (!clientId || !redirectUri) {
-		throw new AuthError('Configuration OAuth Google manquante sur le serveur', 500);
-	}
-
-	const params = new URLSearchParams({
-		client_id: clientId,
-		redirect_uri: redirectUri,
-		response_type: 'code',
-		scope: 'openid email profile',
-		state,
-		prompt: 'select_account',
-	});
-
-	return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
-}
-
-async function downloadGoogleAvatar(imageUrl: string | null | undefined): Promise<string | null> {
-	if (!imageUrl) return null;
-
-	try {
-		const res = await fetch(imageUrl);
-		if (!res.ok) return null;
-
-		const contentType = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
-		const ext = AVATAR_MIME_TO_EXT[contentType] ?? 'jpg';
-		const buffer = Buffer.from(await res.arrayBuffer());
-		if (buffer.byteLength === 0 || buffer.byteLength > 5 * 1024 * 1024) {
-			return null;
-		}
-
-		const uploadsDir = path.resolve(process.cwd(), 'uploads');
-		await fs.mkdir(uploadsDir, { recursive: true });
-
-		const filename = `oauth_google_${crypto.randomUUID()}.${ext}`;
-		await fs.writeFile(path.join(uploadsDir, filename), buffer);
-
-		return `/uploads/${filename}`;
-	} catch (err) {
-		console.error('Google avatar download failed:', err);
-		return null;
-	}
-}
-
-export async function loginWithGoogleCode(code: string): Promise<AuthPayload> {
-	const clientId = process.env.GOOGLE_CLIENT_ID;
-	const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-	const redirectUri = process.env.GOOGLE_REDIRECT_URI;
-	if (!clientId || !clientSecret || !redirectUri) {
-		throw new AuthError('Configuration OAuth Google manquante sur le serveur', 500);
-	}
-
-	const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-		body: new URLSearchParams({
-			grant_type: 'authorization_code',
-			client_id: clientId,
-			client_secret: clientSecret,
-			code,
-			redirect_uri: redirectUri,
-		}),
-	});
-
-	if (!tokenRes.ok) {
-		const details = await tokenRes.text();
-		console.error('Google token exchange failed:', tokenRes.status, details);
-		throw new AuthError("Echec de l'echange du code OAuth Google", 401);
-	}
-
-	const tokenJson = (await tokenRes.json()) as { access_token?: string };
-	if (!tokenJson.access_token) {
-		throw new AuthError('Jeton OAuth Google manquant', 401);
-	}
-
-	const profileRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
-		headers: { Authorization: `Bearer ${tokenJson.access_token}` },
-	});
-
-	if (!profileRes.ok) {
-		const details = await profileRes.text();
-		console.error('Google userinfo failed:', profileRes.status, details);
-		throw new AuthError('Impossible de recuperer le profil Google', 401);
-	}
-
-	const googleUser = (await profileRes.json()) as {
-		sub?: string;
-		email?: string;
-		email_verified?: boolean;
-		given_name?: string;
-		family_name?: string;
-		name?: string;
-		picture?: string | null;
-	};
-
-	if (!googleUser.sub || !googleUser.email) {
-		throw new AuthError('Profil Google incomplet', 400);
-	}
-
-	const localAvatar = await downloadGoogleAvatar(googleUser.picture);
-	const fallbackName = googleUser.name?.trim() || googleUser.email.split('@')[0];
-	const firstname = googleUser.given_name?.trim() || fallbackName;
-	const lastname = googleUser.family_name?.trim() || 'Google';
-
-	const userRow = await findOrCreateGoogleUser({
-		googleId: googleUser.sub,
-		email: googleUser.email,
-		emailVerified: Boolean(googleUser.email_verified),
-		firstname,
-		lastname,
-		avatarUrl: localAvatar,
-	});
-
-	const user = mapRowToUserProfile(userRow);
-	const token = signToken(user.id, 'auth', '7d');
-	return { token, user };
-}
-
-async function downloadFortyTwoAvatar(
-	imageUrl: string | null | undefined,
-	accessToken: string,
-): Promise<string | null> {
-	if (!imageUrl) return null;
-
-	try {
-		let res = await fetch(imageUrl);
-		if (!res.ok) {
-			res = await fetch(imageUrl, {
-				headers: { Authorization: `Bearer ${accessToken}` },
-			});
-		}
-		if (!res.ok) return null;
-
-		const contentType = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
-		const ext = AVATAR_MIME_TO_EXT[contentType] ?? 'jpg';
-		const buffer = Buffer.from(await res.arrayBuffer());
-		if (buffer.byteLength === 0 || buffer.byteLength > 5 * 1024 * 1024) {
-			return null;
-		}
-
-		const uploadsDir = path.resolve(process.cwd(), 'uploads');
-		await fs.mkdir(uploadsDir, { recursive: true });
-
-		const filename = `oauth42_${crypto.randomUUID()}.${ext}`;
-		await fs.writeFile(path.join(uploadsDir, filename), buffer);
-
-		return `/uploads/${filename}`;
-	} catch (err) {
-		console.error('42 avatar download failed:', err);
-		return null;
-	}
-}
 
 export class AuthError extends Error {
 	statusCode: number;
@@ -211,6 +52,28 @@ interface JwtPayload {
 	purpose?: 'auth' | 'verify-email' | 'reset-password';
 }
 
+interface OAuthProviderConfig {
+	label: string;
+	clientId: string;
+	clientSecret: string;
+	redirectUri: string;
+	authUrl: string;
+	tokenUrl: string;
+	userInfoUrl: string;
+	scope: string;
+	extraAuthParams?: Record<string, string>;
+}
+
+interface NormalizedOAuthProfile {
+	providerId: string | null;
+	email: string;
+	emailVerified: boolean;
+	usernameBase: string;
+	firstname: string;
+	lastname: string;
+	avatarUrl: string | null;
+}
+
 function getJwtSecret(): string {
 	const secret = process.env.JWT_SECRET_KEY;
 	if (!secret) {
@@ -219,7 +82,10 @@ function getJwtSecret(): string {
 	return secret;
 }
 
-function getFrontendBaseUrl(): string {
+export function getFrontendBaseUrl(): string {
+	if (process.env.FRONTEND_URL) {
+		return process.env.FRONTEND_URL.replace(/\/+$/, '');
+	}
 	const port = process.env.FRONTEND_PORT || '5173';
 	return `http://localhost:${port}`;
 }
@@ -232,6 +98,12 @@ function signToken(
 	return jwt.sign({ sub: userId, purpose } satisfies JwtPayload, getJwtSecret(), {
 		expiresIn,
 	});
+}
+
+function issueAuthPayload(row: PublicUserRow): AuthPayload {
+	const user = mapRowToUserProfile(row);
+	const token = signToken(user.id, 'auth', '7d');
+	return { token, user };
 }
 
 export function verifyToken(
@@ -256,13 +128,15 @@ export async function registerUser(rawInput: unknown): Promise<AuthPayload> {
 	}
 
 	const data = parsed.data;
-	const existingEmail = await findUserByEmail(data.email);
-	if (existingEmail) {
+	if (Buffer.byteLength(data.password, 'utf8') > MAX_PASSWORD_BYTES) {
+		throw new AuthError('Le mot de passe ne doit pas depasser 72 octets', 400);
+	}
+
+	if (await findUserByEmail(data.email)) {
 		throw new AuthError('Cet email est deja utilise', 409);
 	}
 
-	const existingUsername = await findUserByUsername(data.username);
-	if (existingUsername) {
+	if (await findUserByUsername(data.username)) {
 		throw new AuthError("Ce nom d'utilisateur est deja utilise", 409);
 	}
 
@@ -279,18 +153,17 @@ export async function registerUser(rawInput: unknown): Promise<AuthPayload> {
 		gdprConsent: data.gdprConsent,
 	});
 
-	const user = mapRowToUserProfile(createdRow);
-	const verifyTokenStr = signToken(user.id, 'verify-email', '24h');
+	const payload = issueAuthPayload(createdRow);
+	const verifyTokenStr = signToken(payload.user.id, 'verify-email', '24h');
 	const verifyUrl = `${getFrontendBaseUrl()}/verify-email?token=${encodeURIComponent(verifyTokenStr)}`;
 
 	await sendMail({
-		to: user.email,
+		to: payload.user.email,
 		subject: 'Matcha - Confirmez votre adresse email',
-		html: `<p>Bienvenue sur Matcha, ${user.firstname} !</p><p><a href="${verifyUrl}">Cliquez ici pour activer votre compte</a></p>`,
+		html: `<p>Bienvenue sur Matcha, ${payload.user.firstname} !</p><p><a href="${verifyUrl}">Cliquez ici pour activer votre compte</a></p>`,
 	});
 
-	const token = signToken(user.id, 'auth', '7d');
-	return { token, user };
+	return payload;
 }
 
 export async function loginUser(rawInput: unknown): Promise<AuthPayload> {
@@ -301,7 +174,7 @@ export async function loginUser(rawInput: unknown): Promise<AuthPayload> {
 
 	const { username, password } = parsed.data;
 	const row = await findUserForLogin(username);
-	if (!row || !row.password_hash) {
+	if (!row || !row.password_hash || Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
 		throw new AuthError('Identifiants incorrects', 401);
 	}
 
@@ -314,9 +187,7 @@ export async function loginUser(rawInput: unknown): Promise<AuthPayload> {
 		throw new AuthError('Veuillez verifier votre adresse email avant de vous connecter', 403);
 	}
 
-	const user = mapRowToUserProfile(row);
-	const token = signToken(user.id, 'auth', '7d');
-	return { token, user };
+	return issueAuthPayload(row);
 }
 
 export async function getCurrentUser(userId: number): Promise<UserProfile> {
@@ -374,6 +245,9 @@ export async function resetUserPassword(rawInput: unknown): Promise<{ message: s
 	if (!parsed.success) {
 		throw new AuthError('Donnees de reinitialisation invalides', 400);
 	}
+	if (Buffer.byteLength(parsed.data.newPassword, 'utf8') > MAX_PASSWORD_BYTES) {
+		throw new AuthError('Le mot de passe ne doit pas depasser 72 octets', 400);
+	}
 
 	const userId = verifyToken(parsed.data.token, 'reset-password');
 	if (!userId) {
@@ -389,60 +263,131 @@ export async function resetUserPassword(rawInput: unknown): Promise<{ message: s
 	return { message: 'Mot de passe reinitialise avec succes.' };
 }
 
-export function getFortyTwoAuthUrl(): string {
-	const clientId = process.env.INTRA42_CLIENT_ID;
-	const redirectUri = process.env.INTRA42_REDIRECT_URI;
-	if (!clientId || !redirectUri) {
-		throw new AuthError('Configuration OAuth 42 manquante sur le serveur', 500);
-	}
-
-	const params = new URLSearchParams({
-		client_id: clientId,
-		redirect_uri: redirectUri,
-		response_type: 'code',
-		scope: 'public',
-	});
-
-	return `https://api.intra.42.fr/oauth/authorize?${params.toString()}`;
+export function createOAuthState(): string {
+	return crypto.randomBytes(24).toString('hex');
 }
 
-export async function loginWithFortyTwoCode(code: string): Promise<AuthPayload> {
+function getOAuthProviderConfig(provider: OAuthProvider): OAuthProviderConfig {
+	if (provider === 'google') {
+		const clientId = process.env.GOOGLE_CLIENT_ID;
+		const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+		const redirectUri = process.env.GOOGLE_REDIRECT_URI;
+		if (!clientId || !clientSecret || !redirectUri) {
+			throw new AuthError('Configuration OAuth Google manquante sur le serveur', 500);
+		}
+		return {
+			label: 'Google',
+			clientId,
+			clientSecret,
+			redirectUri,
+			authUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
+			tokenUrl: 'https://oauth2.googleapis.com/token',
+			userInfoUrl: 'https://openidconnect.googleapis.com/v1/userinfo',
+			scope: 'openid email profile',
+			extraAuthParams: { prompt: 'select_account' },
+		};
+	}
+
 	const clientId = process.env.INTRA42_CLIENT_ID;
 	const clientSecret = process.env.INTRA42_CLIENT_SECRET;
 	const redirectUri = process.env.INTRA42_REDIRECT_URI;
 	if (!clientId || !clientSecret || !redirectUri) {
 		throw new AuthError('Configuration OAuth 42 manquante sur le serveur', 500);
 	}
+	return {
+		label: '42',
+		clientId,
+		clientSecret,
+		redirectUri,
+		authUrl: 'https://api.intra.42.fr/oauth/authorize',
+		tokenUrl: 'https://api.intra.42.fr/oauth/token',
+		userInfoUrl: 'https://api.intra.42.fr/v2/me',
+		scope: 'public',
+	};
+}
 
-	const tokenRes = await fetch('https://api.intra.42.fr/oauth/token', {
+export function getOAuthAuthorizationUrl(provider: OAuthProvider, state: string): string {
+	const config = getOAuthProviderConfig(provider);
+	const params = new URLSearchParams({
+		client_id: config.clientId,
+		redirect_uri: config.redirectUri,
+		response_type: 'code',
+		scope: config.scope,
+		state,
+		...(config.extraAuthParams ?? {}),
+	});
+	return `${config.authUrl}?${params.toString()}`;
+}
+
+async function exchangeOAuthAccessToken(
+	config: OAuthProviderConfig,
+	code: string,
+): Promise<string> {
+	const tokenRes = await fetch(config.tokenUrl, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
 		body: new URLSearchParams({
 			grant_type: 'authorization_code',
-			client_id: clientId,
-			client_secret: clientSecret,
+			client_id: config.clientId,
+			client_secret: config.clientSecret,
 			code,
-			redirect_uri: redirectUri,
+			redirect_uri: config.redirectUri,
 		}),
 	});
 
 	if (!tokenRes.ok) {
 		const details = await tokenRes.text();
-		console.error('42 token exchange failed:', tokenRes.status, details);
-		throw new AuthError("Echec de l'echange du code OAuth 42", 401);
+		console.error(`${config.label} token exchange failed:`, tokenRes.status, details);
+		throw new AuthError(`Echec de l'echange du code OAuth ${config.label}`, 401);
 	}
 
 	const tokenJson = (await tokenRes.json()) as { access_token?: string };
 	if (!tokenJson.access_token) {
-		throw new AuthError('Jeton OAuth 42 manquant', 401);
+		throw new AuthError(`Jeton OAuth ${config.label} manquant`, 401);
 	}
+	return tokenJson.access_token;
+}
 
-	const profileRes = await fetch('https://api.intra.42.fr/v2/me', {
-		headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+async function fetchOAuthProfile(
+	provider: OAuthProvider,
+	config: OAuthProviderConfig,
+	accessToken: string,
+): Promise<NormalizedOAuthProfile> {
+	const profileRes = await fetch(config.userInfoUrl, {
+		headers: { Authorization: `Bearer ${accessToken}` },
 	});
 
 	if (!profileRes.ok) {
-		throw new AuthError('Impossible de recuperer le profil 42', 401);
+		const details = await profileRes.text();
+		console.error(`${config.label} userinfo failed:`, profileRes.status, details);
+		throw new AuthError(`Impossible de recuperer le profil ${config.label}`, 401);
+	}
+
+	if (provider === 'google') {
+		const googleUser = (await profileRes.json()) as {
+			sub?: string;
+			email?: string;
+			email_verified?: boolean;
+			given_name?: string;
+			family_name?: string;
+			name?: string;
+			picture?: string | null;
+		};
+
+		if (!googleUser.sub || !googleUser.email) {
+			throw new AuthError('Profil Google incomplet', 400);
+		}
+
+		const fallbackName = googleUser.name?.trim() || googleUser.email.split('@')[0];
+		return {
+			providerId: googleUser.sub,
+			email: googleUser.email,
+			emailVerified: Boolean(googleUser.email_verified),
+			usernameBase: googleUser.email.split('@')[0],
+			firstname: googleUser.given_name?.trim() || fallbackName,
+			lastname: googleUser.family_name?.trim() || 'Google',
+			avatarUrl: googleUser.picture ?? null,
+		};
 	}
 
 	const intraUser = (await profileRes.json()) as {
@@ -458,23 +403,87 @@ export async function loginWithFortyTwoCode(code: string): Promise<AuthPayload> 
 		throw new AuthError('Profil 42 incomplet', 400);
 	}
 
-	const oauth42Id = intraUser.id !== undefined ? String(intraUser.id) : null;
-	const existingRow = await findUserByEmail(intraUser.email);
-	const needsAvatar = !existingRow?.photos || existingRow.photos.length === 0;
-	const localAvatar = needsAvatar
-		? await downloadFortyTwoAvatar(intraUser.image?.link, tokenJson.access_token)
-		: null;
-
-	const userRow = await findOrCreateOAuthUser({
-		oauth42Id,
+	return {
+		providerId: intraUser.id !== undefined ? String(intraUser.id) : null,
 		email: intraUser.email,
-		username: intraUser.login,
-		firstname: intraUser.first_name ?? intraUser.login,
-		lastname: intraUser.last_name ?? '42',
+		emailVerified: true,
+		usernameBase: intraUser.login,
+		firstname: intraUser.first_name?.trim() || intraUser.login,
+		lastname: intraUser.last_name?.trim() || '42',
+		avatarUrl: intraUser.image?.link ?? null,
+	};
+}
+
+async function downloadOAuthAvatar(
+	provider: OAuthProvider,
+	imageUrl: string | null,
+	accessToken?: string,
+): Promise<string | null> {
+	if (!imageUrl) return null;
+
+	try {
+		let res = await fetch(imageUrl);
+		if (!res.ok && accessToken) {
+			res = await fetch(imageUrl, {
+				headers: { Authorization: `Bearer ${accessToken}` },
+			});
+		}
+		if (!res.ok) return null;
+
+		const contentType = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+		const ext = AVATAR_MIME_TO_EXT[contentType] ?? 'jpg';
+		const buffer = Buffer.from(await res.arrayBuffer());
+		if (buffer.byteLength === 0 || buffer.byteLength > MAX_AVATAR_BYTES) {
+			return null;
+		}
+
+		const uploadsDir = path.resolve(process.cwd(), 'uploads');
+		await fs.mkdir(uploadsDir, { recursive: true });
+
+		const prefix = provider === '42' ? 'oauth42' : 'oauth_google';
+		const filename = `${prefix}_${crypto.randomUUID()}.${ext}`;
+		await fs.writeFile(path.join(uploadsDir, filename), buffer);
+
+		return `/uploads/${filename}`;
+	} catch (err) {
+		console.error(`${provider} avatar download failed:`, err);
+		return null;
+	}
+}
+
+export async function loginWithOAuthCode(
+	provider: OAuthProvider,
+	code: string,
+): Promise<AuthPayload> {
+	const config = getOAuthProviderConfig(provider);
+	const accessToken = await exchangeOAuthAccessToken(config, code);
+	const profile = await fetchOAuthProfile(provider, config, accessToken);
+
+	const existingUser = await findUserForOAuth(
+		provider,
+		profile.providerId,
+		profile.email,
+	);
+	const hasPhotos = Boolean(existingUser?.photos && existingUser.photos.length > 0);
+	const localAvatar = hasPhotos
+		? null
+		: await downloadOAuthAvatar(
+				provider,
+				profile.avatarUrl,
+				provider === '42' ? accessToken : undefined,
+			);
+
+	const userRow = await upsertOAuthUser({
+		provider,
+		providerId: profile.providerId,
+		email: profile.email,
+		emailVerified: profile.emailVerified,
+		usernameBase: profile.usernameBase,
+		firstname: profile.firstname,
+		lastname: profile.lastname,
 		avatarUrl: localAvatar,
+		existingUser,
 	});
 
-	const user = mapRowToUserProfile(userRow);
-	const token = signToken(user.id, 'auth', '7d');
-	return { token, user };
+	return issueAuthPayload(userRow);
 }

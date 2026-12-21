@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../services/api';
 import { resetPasswordApi } from '../services/auth';
@@ -13,6 +13,15 @@ export default function ResetPassword() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
+  const redirectTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -33,7 +42,7 @@ export default function ResetPassword() {
     try {
       const data = await resetPasswordApi({ token, newPassword: password });
       setSuccess(data?.message || 'Mot de passe réinitialisé avec succès.');
-      setTimeout(() => navigate('/login'), 3000);
+      redirectTimerRef.current = window.setTimeout(() => navigate('/login'), 3000);
     } catch (err) {
       if (err instanceof ApiClientError) {
         setError(err.message);

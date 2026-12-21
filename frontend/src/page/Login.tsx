@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthLayout } from '../components/auth/AuthLayout';
 import { OAuthButtons } from '../components/auth/OAuthButtons';
 import { PasswordVisibilityToggle } from '../components/auth/PasswordVisibilityToggle';
@@ -9,7 +9,19 @@ import { useAuth } from '../hooks/useAuth';
 import { ApiClientError } from '../services/api';
 import { loginUserApi } from '../services/auth';
 
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+	missing_code: "L'authentification externe a été annulée.",
+	invalid_state: 'La session OAuth a expiré ou est invalide. Veuillez réessayer.',
+	failed: 'La connexion avec le fournisseur externe a échoué.',
+};
+
 export default function LoginPage() {
+	const [searchParams, setSearchParams] = useSearchParams();
+	const oauthErrorCode = searchParams.get('oauth_error');
+	const oauthErrorMessage = oauthErrorCode
+		? OAUTH_ERROR_MESSAGES[oauthErrorCode] ?? OAUTH_ERROR_MESSAGES.failed
+		: '';
+
 	const [username, setUsername] = useState('');
 	const [password, setPassword] = useState('');
 	const [showPassword, setShowPassword] = useState(false);
@@ -19,9 +31,20 @@ export default function LoginPage() {
 	const { login } = useAuth();
 	const navigate = useNavigate();
 
+	const displayedError = error || oauthErrorMessage;
+
+	const clearErrors = () => {
+		if (error) setError('');
+		if (oauthErrorCode) {
+			const next = new URLSearchParams(searchParams);
+			next.delete('oauth_error');
+			setSearchParams(next, { replace: true });
+		}
+	};
+
 	const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
-		setError('');
+		clearErrors();
 
 		const cleanUsername = username.trim();
 		if (!cleanUsername || !password) {
@@ -31,8 +54,8 @@ export default function LoginPage() {
 
 		setLoading(true);
 		try {
-			await loginUserApi({ username: cleanUsername, password });
-			login();
+			const payload = await loginUserApi({ username: cleanUsername, password });
+			await login(payload.user);
 			navigate('/');
 		} catch (err) {
 			if (err instanceof ApiClientError) {
@@ -51,12 +74,12 @@ export default function LoginPage() {
 			subtitle="Connectez-vous pour accéder à votre compte."
 		>
 			<form onSubmit={handleSubmit} noValidate>
-				{error && (
+				{displayedError && (
 					<div
 						role="alert"
 						className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-center text-sm font-medium text-red-600"
 					>
-						{error}
+						{displayedError}
 					</div>
 				)}
 
@@ -70,7 +93,10 @@ export default function LoginPage() {
 						variant="solid"
 						inputSize="lg"
 						value={username}
-						onChange={(e) => setUsername(e.target.value)}
+						onChange={(e) => {
+							setUsername(e.target.value);
+							clearErrors();
+						}}
 						autoFocus
 						required
 					/>
@@ -84,7 +110,10 @@ export default function LoginPage() {
 						variant="solid"
 						inputSize="lg"
 						value={password}
-						onChange={(e) => setPassword(e.target.value)}
+						onChange={(e) => {
+							setPassword(e.target.value);
+							clearErrors();
+						}}
 						labelAction={
 							<Link
 								to="/forgot-password"

@@ -43,7 +43,7 @@ function formatPreference(pref: string): string {
 export default function UserProfilePage() {
 	const { id } = useParams<{ id: string }>();
 	const navigate = useNavigate();
-	const { isAuthenticated } = useAuth();
+	const { isAuthenticated, isLoading } = useAuth();
 	const { user } = useUser();
 
 	const [profile, setProfile] = useState<PublicSocialProfile | null>(null);
@@ -91,6 +91,7 @@ export default function UserProfilePage() {
 		loadProfile();
 	}, [loadProfile]);
 
+	if (isLoading) return null;
 	if (!isAuthenticated) return <Navigate to="/login" replace />;
 	if (!user) return null;
 	if (!id || !Number.isInteger(targetId) || targetId <= 0) return <Navigate to="/" replace />;

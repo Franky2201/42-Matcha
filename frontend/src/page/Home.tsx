@@ -19,7 +19,7 @@ import type { GridProfile } from '../types/ui';
 const ITEMS_PER_PAGE = 20;
 
 function HomeContent() {
-	const { isAuthenticated } = useAuth();
+	const { isAuthenticated, isLoading } = useAuth();
 	const { user, setUserProfile } = useUser();
 	const { filters, currentPage, setCurrentPage } = useFilter();
 
@@ -84,6 +84,7 @@ function HomeContent() {
 		}
 	};
 
+	if (isLoading) return null;
 	if (!isAuthenticated) return <Navigate to="/login" replace />;
 	if (!user) return null;
 

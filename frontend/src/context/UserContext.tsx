@@ -1,14 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
-import {
-	createContext,
-	useCallback,
-	useContext,
-	useEffect,
-	useState,
-	type ReactNode,
-} from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { UserProfile } from '@matcha/shared';
-import { fetchCurrentUserApi } from '../services/auth';
 import { useAuth } from '../hooks/useAuth';
 import type { CurrentUser } from '../types/ui';
 import { getImageUrl } from '../utils/getImage';
@@ -26,7 +18,10 @@ function mapProfileToCurrentUser(profile: UserProfile): CurrentUser {
 	return {
 		...profile,
 		rating: profile.fameRating || 0,
-		avatarUrl: getImageUrl(profile.photos?.[0], `${profile.firstname}+${profile.lastname}`),
+		avatarUrl: getImageUrl(
+			profile.photos?.[0],
+			`${profile.firstname}+${profile.lastname}`
+		),
 		gender: profile.gender ?? null,
 		biography: profile.biography ?? null,
 		locationConsent: profile.latitude !== null && profile.longitude !== null,
@@ -34,47 +29,22 @@ function mapProfileToCurrentUser(profile: UserProfile): CurrentUser {
 }
 
 export function UserProvider({ children }: { children: ReactNode }) {
-	const { isAuthenticated, logout } = useAuth();
-	const [user, setUser] = useState<CurrentUser | null>(null);
-	const [loading, setLoading] = useState<boolean>(isAuthenticated);
+	const { authUser, isLoading, setAuthUser, refreshSession } = useAuth();
 
-	const setUserProfile = useCallback((profile: UserProfile) => {
-		setUser(mapProfileToCurrentUser(profile));
-	}, []);
-
-	const refreshUser = useCallback(async () => {
-		if (!isAuthenticated) {
-			setUser(null);
-			setLoading(false);
-			return;
-		}
-
-		setLoading(true);
-		try {
-			const profile = await fetchCurrentUserApi();
-			setUser(mapProfileToCurrentUser(profile));
-		} catch {
-			setUser(null);
-			await logout();
-		} finally {
-			setLoading(false);
-		}
-	}, [isAuthenticated, logout]);
-
-	useEffect(() => {
-		refreshUser();
-	}, [refreshUser]);
-
-	if (loading && isAuthenticated) {
-		return (
-			<div className="flex min-h-screen items-center justify-center bg-slate-900">
-				<p className="font-medium text-white">Chargement de votre session...</p>
-			</div>
-		);
-	}
+	const user = useMemo(
+		() => (authUser ? mapProfileToCurrentUser(authUser) : null),
+		[authUser]
+	);
 
 	return (
-		<UserContext.Provider value={{ user, loading, setUserProfile, refreshUser }}>
+		<UserContext.Provider
+			value={{
+				user,
+				loading: isLoading,
+				setUserProfile: setAuthUser,
+				refreshUser: refreshSession,
+			}}
+		>
 			{children}
 		</UserContext.Provider>
 	);

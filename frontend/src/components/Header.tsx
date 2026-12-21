@@ -6,7 +6,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useRealtime } from '../context/RealtimeContext';
 import { getImageUrl } from '../utils/getImage';
 
-function getNotificationHref(type: string, actorId: string): string {
+function getNotificationHref(type: string, actorId: number): string {
 	if (type === 'complete_profile') return '/profile?tab=edit';
 	if (type === 'message') return `/chat/${actorId}`;
 	return `/profile/${actorId}`;
@@ -30,7 +30,7 @@ export function Header() {
 		setNotifOpen((prev) => !prev);
 	};
 
-	const handleNotificationClick = async (id: string, isRead: boolean) => {
+	const handleNotificationClick = async (id: number, isRead: boolean) => {
 		setNotifOpen(false);
 		if (!isRead) {
 			await markNotificationRead(id);

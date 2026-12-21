@@ -87,7 +87,7 @@ function ConversationItem({
 export default function ChatPage() {
 	const { id: paramUserId } = useParams<{ id: string }>();
 	const navigate = useNavigate();
-	const { isAuthenticated } = useAuth();
+	const { isAuthenticated, isLoading } = useAuth();
 	const { user } = useUser();
 	const { refreshRealtime } = useRealtime();
 
@@ -169,6 +169,7 @@ export default function ChatPage() {
 		messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
 	}, [messages.length, activeUserId]);
 
+	if (isLoading) return null;
 	if (!isAuthenticated) return <Navigate to="/login" replace />;
 	if (!user) return null;
 

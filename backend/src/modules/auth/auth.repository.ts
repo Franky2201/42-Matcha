@@ -1,5 +1,13 @@
-import { pool } from '../../db/pool.js';
+import crypto from 'node:crypto';
 import type { Gender, Preference, UserProfile } from '@matcha/shared';
+import { pool } from '../../db/pool.js';
+
+export type OAuthProvider = '42' | 'google';
+
+const OAUTH_ID_COLUMNS: Record<OAuthProvider, 'oauth_42_id' | 'oauth_google_id'> = {
+	'42': 'oauth_42_id',
+	google: 'oauth_google_id',
+};
 
 export interface PublicUserRow {
 	id: number;
@@ -20,7 +28,6 @@ export interface PublicUserRow {
 	is_verified: boolean | null;
 	is_online: boolean | null;
 	gdpr_consent: boolean | null;
-	oauth_google_id?: string | null;
 }
 
 export interface AuthUserRow extends PublicUserRow {
@@ -45,8 +52,7 @@ const PUBLIC_USER_FIELDS = `
 	photos,
 	is_verified,
 	is_online,
-	gdpr_consent,
-	oauth_google_id
+	gdpr_consent
 `;
 
 const AUTH_USER_FIELDS = `
@@ -131,9 +137,10 @@ export async function createUser(input: {
 			gender,
 			preference,
 			gdpr_consent,
+			gdpr_consent_at,
 			is_verified
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, FALSE)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CASE WHEN $9 THEN NOW() ELSE NULL END, FALSE)
 		RETURNING ${PUBLIC_USER_FIELDS}`,
 		[
 			input.email,
@@ -166,146 +173,82 @@ export async function updateUserPassword(userId: number, passwordHash: string): 
 	return (rowCount ?? 0) > 0;
 }
 
-export async function findOrCreateOAuthUser(input: {
-	oauth42Id?: string | null;
-	email: string;
-	username: string;
-	firstname: string;
-	lastname: string;
-	avatarUrl?: string | null;
-}): Promise<PublicUserRow> {
-	const normalizedEmail = input.email.toLowerCase();
-
-	let existing: PublicUserRow | null = null;
-
-	if (input.oauth42Id) {
-		const by42 = await pool.query<PublicUserRow>(
-			`SELECT ${PUBLIC_USER_FIELDS} FROM users WHERE oauth_42_id = $1 LIMIT 1`,
-			[input.oauth42Id],
+export async function findUserForOAuth(
+	provider: OAuthProvider,
+	providerId: string | null,
+	email: string,
+): Promise<PublicUserRow | null> {
+	const idColumn = OAUTH_ID_COLUMNS[provider];
+	if (providerId) {
+		const byProvider = await pool.query<PublicUserRow>(
+			`SELECT ${PUBLIC_USER_FIELDS} FROM users WHERE ${idColumn} = $1 LIMIT 1`,
+			[providerId],
 		);
-		existing = by42.rows[0] ?? null;
+		if (byProvider.rows[0]) return byProvider.rows[0];
 	}
 
-	if (!existing) {
-		const byEmail = await pool.query<PublicUserRow>(
-			`SELECT ${PUBLIC_USER_FIELDS} FROM users WHERE LOWER(email) = $1 LIMIT 1`,
-			[normalizedEmail],
-		);
-		existing = byEmail.rows[0] ?? null;
-	}
-
-	if (existing) {
-		const currentPhotos = Array.isArray(existing.photos) ? existing.photos : [];
-		const hasExistingPhoto = currentPhotos.length > 0;
-		const nextPhotos =
-			!hasExistingPhoto && input.avatarUrl ? [input.avatarUrl] : currentPhotos;
-
-		const { rows } = await pool.query<PublicUserRow>(
-			`UPDATE users
-			 SET oauth_42_id = COALESCE(oauth_42_id, $2),
-			     is_verified = TRUE,
-			     photos = $3::text[]
-			 WHERE id = $1
-			 RETURNING ${PUBLIC_USER_FIELDS}`,
-			[existing.id, input.oauth42Id ?? null, nextPhotos],
-		);
-		return rows[0];
-	}
-
-	let candidateUsername =
-		input.username.replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 30) || 'user42';
-	const existingUsername = await findUserByUsername(candidateUsername);
-	if (existingUsername) {
-		candidateUsername = `${candidateUsername.slice(0, 24)}_${Math.floor(1000 + Math.random() * 9000)}`;
-	}
-
-	const photos = input.avatarUrl ? [input.avatarUrl] : [];
-	const { rows } = await pool.query<PublicUserRow>(
-		`INSERT INTO users (
-			email,
-			username,
-			firstname,
-			lastname,
-			age,
-			preference,
-			photos,
-			is_verified,
-			oauth_42_id
-		)
-		VALUES ($1, $2, $3, $4, 18, 'all', $5::text[], TRUE, $6)
-		RETURNING ${PUBLIC_USER_FIELDS}`,
-		[
-			normalizedEmail,
-			candidateUsername,
-			input.firstname || candidateUsername,
-			input.lastname || '42',
-			photos,
-			input.oauth42Id ?? null,
-		],
-	);
-	return rows[0];
+	return findUserByEmail(email.toLowerCase());
 }
 
-export async function findOrCreateGoogleUser(input: {
-	googleId: string;
+async function resolveUniqueUsername(base: string, fallbackPrefix: string): Promise<string> {
+	const cleanBase = base.replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 30) || fallbackPrefix;
+	if (!(await findUserByUsername(cleanBase))) {
+		return cleanBase;
+	}
+
+	for (let attempt = 0; attempt < 5; attempt += 1) {
+		const suffix = Math.floor(1000 + Math.random() * 9000);
+		const candidate = `${cleanBase.slice(0, 24)}_${suffix}`;
+		if (!(await findUserByUsername(candidate))) {
+			return candidate;
+		}
+	}
+
+	return `${cleanBase.slice(0, 20)}_${crypto.randomBytes(4).toString('hex')}`;
+}
+
+export interface OAuthUpsertInput {
+	provider: OAuthProvider;
+	providerId: string | null;
 	email: string;
 	emailVerified: boolean;
+	usernameBase: string;
 	firstname: string;
 	lastname: string;
 	avatarUrl?: string | null;
-}): Promise<PublicUserRow> {
+	existingUser?: PublicUserRow | null;
+}
+
+export async function upsertOAuthUser(input: OAuthUpsertInput): Promise<PublicUserRow> {
+	const idColumn = OAUTH_ID_COLUMNS[input.provider];
 	const normalizedEmail = input.email.toLowerCase();
-
-	const byGoogleId = await pool.query<PublicUserRow>(
-		`SELECT ${PUBLIC_USER_FIELDS} FROM users WHERE oauth_google_id = $1 LIMIT 1`,
-		[input.googleId],
-	);
-
-	let existing = byGoogleId.rows[0] ?? null;
-
-	if (!existing) {
-		const byEmail = await pool.query<PublicUserRow>(
-			`SELECT ${PUBLIC_USER_FIELDS} FROM users WHERE LOWER(email) = $1 LIMIT 1`,
-			[normalizedEmail],
-		);
-		existing = byEmail.rows[0] ?? null;
-	}
+	const existing =
+		input.existingUser !== undefined
+			? input.existingUser
+			: await findUserForOAuth(input.provider, input.providerId, normalizedEmail);
 
 	if (existing) {
 		const currentPhotos = Array.isArray(existing.photos) ? existing.photos : [];
-		const hasLocalPhoto = currentPhotos.some((p) => p.startsWith('/uploads/'));
 		const nextPhotos =
-			input.avatarUrl && !hasLocalPhoto
-				? [input.avatarUrl, ...currentPhotos].slice(0, 5)
-				: currentPhotos;
-
+			currentPhotos.length === 0 && input.avatarUrl ? [input.avatarUrl] : currentPhotos;
 		const shouldVerify = Boolean(existing.is_verified) || input.emailVerified;
 
 		const { rows } = await pool.query<PublicUserRow>(
 			`UPDATE users
-			 SET oauth_google_id = COALESCE(oauth_google_id, $2),
+			 SET ${idColumn} = COALESCE(${idColumn}, $2),
 			     is_verified = $3,
 			     photos = $4::text[]
 			 WHERE id = $1
 			 RETURNING ${PUBLIC_USER_FIELDS}`,
-			[existing.id, input.googleId, shouldVerify, nextPhotos],
+			[existing.id, input.providerId ?? null, shouldVerify, nextPhotos],
 		);
 		return rows[0];
 	}
 
-	const baseHandle =
-		normalizedEmail
-			.split('@')[0]
-			.replace(/[^a-zA-Z0-9_.-]/g, '')
-			.slice(0, 22) || 'google_user';
-
-	let candidateUsername = baseHandle;
-	const existingUsername = await findUserByUsername(candidateUsername);
-	if (existingUsername) {
-		candidateUsername = `${baseHandle.slice(0, 17)}_${Math.floor(1000 + Math.random() * 9000)}`;
-	}
-
+	const fallbackPrefix = input.provider === '42' ? 'user42' : 'google_user';
+	const username = await resolveUniqueUsername(input.usernameBase, fallbackPrefix);
 	const photos = input.avatarUrl ? [input.avatarUrl] : [];
+
 	const { rows } = await pool.query<PublicUserRow>(
 		`INSERT INTO users (
 			email,
@@ -316,18 +259,18 @@ export async function findOrCreateGoogleUser(input: {
 			preference,
 			photos,
 			is_verified,
-			oauth_google_id
+			${idColumn}
 		)
 		VALUES ($1, $2, $3, $4, 18, 'all', $5::text[], $6, $7)
 		RETURNING ${PUBLIC_USER_FIELDS}`,
 		[
 			normalizedEmail,
-			candidateUsername,
-			input.firstname || candidateUsername,
-			input.lastname || 'Google',
+			username,
+			input.firstname || username,
+			input.lastname,
 			photos,
 			input.emailVerified,
-			input.googleId,
+			input.providerId ?? null,
 		],
 	);
 	return rows[0];

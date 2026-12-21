@@ -1,32 +1,52 @@
-import type { Request, Response } from 'express';
+import type { CookieOptions, Request, Response } from 'express';
 import type { ApiResponse, AuthPayload, UserProfile } from '@matcha/shared';
 import {
 	AUTH_COOKIE_NAME,
 	type AuthenticatedRequest,
 } from '../../middlewares/auth.middleware.js';
+import type { OAuthProvider } from './auth.repository.js';
 import {
 	AuthError,
-	createGoogleOAuthState,
+	OAUTH_STATE_COOKIE_NAME,
+	createOAuthState,
 	getCurrentUser,
-	getFortyTwoAuthUrl,
-	getGoogleAuthUrl,
-	getGoogleOAuthStateCookieName,
+	getFrontendBaseUrl,
+	getOAuthAuthorizationUrl,
 	loginUser,
-	loginWithFortyTwoCode,
-	loginWithGoogleCode,
+	loginWithOAuthCode,
 	registerUser,
 	requestPasswordReset,
 	resetUserPassword,
 	verifyUserEmail,
 } from './auth.service.js';
 
+const IS_SECURE_COOKIE =
+	process.env.NODE_ENV === 'production' && process.env.HTTPS === 'true';
+
+const AUTH_COOKIE_OPTIONS: CookieOptions = {
+	httpOnly: true,
+	sameSite: 'lax',
+	secure: IS_SECURE_COOKIE,
+	path: '/',
+};
+
+const OAUTH_STATE_COOKIE_OPTIONS: CookieOptions = {
+	httpOnly: true,
+	sameSite: 'lax',
+	secure: IS_SECURE_COOKIE,
+	path: '/api/auth/callback',
+};
+
 function setAuthCookie(res: Response, token: string): void {
 	res.cookie(AUTH_COOKIE_NAME, token, {
-		httpOnly: true,
-		sameSite: 'lax',
-		secure: process.env.NODE_ENV === 'production',
+		...AUTH_COOKIE_OPTIONS,
 		maxAge: 7 * 24 * 60 * 60 * 1000,
 	});
+}
+
+function sendSuccess<T>(res: Response, statusCode: number, data: T): void {
+	const body: ApiResponse<T> = { data };
+	res.status(statusCode).json(body);
 }
 
 function handleError(res: Response, err: unknown): void {
@@ -42,8 +62,7 @@ function handleError(res: Response, err: unknown): void {
 export async function registerHandler(req: Request, res: Response): Promise<void> {
 	try {
 		const payload = await registerUser(req.body);
-		const body: ApiResponse<AuthPayload> = { data: payload };
-		res.status(201).json(body);
+		sendSuccess<AuthPayload>(res, 201, payload);
 	} catch (err) {
 		handleError(res, err);
 	}
@@ -53,17 +72,15 @@ export async function loginHandler(req: Request, res: Response): Promise<void> {
 	try {
 		const payload = await loginUser(req.body);
 		setAuthCookie(res, payload.token);
-		const body: ApiResponse<AuthPayload> = { data: payload };
-		res.status(200).json(body);
+		sendSuccess<AuthPayload>(res, 200, payload);
 	} catch (err) {
 		handleError(res, err);
 	}
 }
 
 export function logoutHandler(_req: Request, res: Response): void {
-	res.clearCookie(AUTH_COOKIE_NAME);
-	const body: ApiResponse<{ loggedOut: boolean }> = { data: { loggedOut: true } };
-	res.status(200).json(body);
+	res.clearCookie(AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS);
+	sendSuccess(res, 200, { loggedOut: true });
 }
 
 export async function meHandler(
@@ -76,8 +93,7 @@ export async function meHandler(
 			return;
 		}
 		const user = await getCurrentUser(req.userId);
-		const body: ApiResponse<UserProfile> = { data: user };
-		res.status(200).json(body);
+		sendSuccess<UserProfile>(res, 200, user);
 	} catch (err) {
 		handleError(res, err);
 	}
@@ -86,8 +102,7 @@ export async function meHandler(
 export async function verifyEmailHandler(req: Request, res: Response): Promise<void> {
 	try {
 		const result = await verifyUserEmail(req.body);
-		const body: ApiResponse<{ message: string }> = { data: result };
-		res.status(200).json(body);
+		sendSuccess(res, 200, result);
 	} catch (err) {
 		handleError(res, err);
 	}
@@ -96,8 +111,7 @@ export async function verifyEmailHandler(req: Request, res: Response): Promise<v
 export async function forgotPasswordHandler(req: Request, res: Response): Promise<void> {
 	try {
 		const result = await requestPasswordReset(req.body);
-		const body: ApiResponse<{ message: string }> = { data: result };
-		res.status(200).json(body);
+		sendSuccess(res, 200, result);
 	} catch (err) {
 		handleError(res, err);
 	}
@@ -106,96 +120,54 @@ export async function forgotPasswordHandler(req: Request, res: Response): Promis
 export async function resetPasswordHandler(req: Request, res: Response): Promise<void> {
 	try {
 		const result = await resetUserPassword(req.body);
-		const body: ApiResponse<{ message: string }> = { data: result };
-		res.status(200).json(body);
+		sendSuccess(res, 200, result);
 	} catch (err) {
 		handleError(res, err);
 	}
 }
 
-export function fortyTwoLoginHandler(_req: Request, res: Response): void {
-	try {
-		const url = getFortyTwoAuthUrl();
-		res.redirect(url);
-	} catch (err) {
-		handleError(res, err);
-	}
+export function createOAuthLoginHandler(provider: OAuthProvider) {
+	return (_req: Request, res: Response): void => {
+		try {
+			const state = createOAuthState();
+			const url = getOAuthAuthorizationUrl(provider, state);
+			res.cookie(OAUTH_STATE_COOKIE_NAME, state, {
+				...OAUTH_STATE_COOKIE_OPTIONS,
+				maxAge: 10 * 60 * 1000,
+			});
+			res.redirect(url);
+		} catch (err) {
+			handleError(res, err);
+		}
+	};
 }
 
-export async function fortyTwoCallbackHandler(req: Request, res: Response): Promise<void> {
-	const frontendPort = process.env.FRONTEND_PORT || '5173';
-	const frontendUrl = `http://localhost:${frontendPort}`;
-	const code = typeof req.query.code === 'string' ? req.query.code : '';
+export function createOAuthCallbackHandler(provider: OAuthProvider) {
+	return async (req: Request, res: Response): Promise<void> => {
+		const frontendUrl = getFrontendBaseUrl();
+		const code = typeof req.query.code === 'string' ? req.query.code : '';
+		const state = typeof req.query.state === 'string' ? req.query.state : '';
+		const storedState = req.cookies?.[OAUTH_STATE_COOKIE_NAME];
 
-	if (!code) {
-		res.redirect(`${frontendUrl}/login?oauth_error=missing_code`);
-		return;
-	}
+		res.clearCookie(OAUTH_STATE_COOKIE_NAME, OAUTH_STATE_COOKIE_OPTIONS);
 
-	try {
-		const payload = await loginWithFortyTwoCode(code);
-		setAuthCookie(res, payload.token);
-		res.redirect(`${frontendUrl}/?oauth=success`);
-	} catch {
-		res.redirect(`${frontendUrl}/login?oauth_error=failed`);
-	}
-}
+		if (!code) {
+			res.redirect(`${frontendUrl}/login?oauth_error=missing_code`);
+			return;
+		}
 
-function setGoogleStateCookie(res: Response, state: string): void {
-	res.cookie(getGoogleOAuthStateCookieName(), state, {
-		httpOnly: true,
-		sameSite: 'lax',
-		secure: process.env.NODE_ENV === 'production' && process.env.HTTPS === 'true',
-		path: '/api/auth/callback/google',
-		maxAge: 10 * 60 * 1000,
-	});
-}
+		if (!state || !storedState || state !== storedState) {
+			res.redirect(`${frontendUrl}/login?oauth_error=invalid_state`);
+			return;
+		}
 
-function clearGoogleStateCookie(res: Response): void {
-	res.clearCookie(getGoogleOAuthStateCookieName(), {
-		httpOnly: true,
-		sameSite: 'lax',
-		secure: process.env.NODE_ENV === 'production' && process.env.HTTPS === 'true',
-		path: '/api/auth/callback/google',
-	});
-}
-
-export function googleLoginHandler(_req: Request, res: Response): void {
-	try {
-		const state = createGoogleOAuthState();
-		setGoogleStateCookie(res, state);
-		const url = getGoogleAuthUrl(state);
-		res.redirect(url);
-	} catch (err) {
-		handleError(res, err);
-	}
-}
-
-export async function googleCallbackHandler(req: Request, res: Response): Promise<void> {
-	const frontendPort = process.env.FRONTEND_PORT || '5173';
-	const frontendUrl = `http://localhost:${frontendPort}`;
-	const code = typeof req.query.code === 'string' ? req.query.code : '';
-	const state = typeof req.query.state === 'string' ? req.query.state : '';
-	const storedState = req.cookies?.[getGoogleOAuthStateCookieName()];
-
-	clearGoogleStateCookie(res);
-
-	if (!code) {
-		res.redirect(`${frontendUrl}/login?oauth_error=missing_code`);
-		return;
-	}
-
-	if (!state || !storedState || state !== storedState) {
-		res.redirect(`${frontendUrl}/login?oauth_error=invalid_state`);
-		return;
-	}
-
-	try {
-		const payload = await loginWithGoogleCode(code);
-		setAuthCookie(res, payload.token);
-		res.redirect(`${frontendUrl}/?oauth=success`);
-	} catch (err) {
-		console.error('Google OAuth callback error:', err);
-		res.redirect(`${frontendUrl}/login?oauth_error=failed`);
-	}
+		try {
+			const payload = await loginWithOAuthCode(provider, code);
+			setAuthCookie(res, payload.token);
+			res.redirect(`${frontendUrl}/?oauth=success`);
+		} catch (err) {
+			console.error(`${provider} OAuth callback error:`, err);
+			res.redirect(`${frontendUrl}/login?oauth_error=failed`);
+		}
+	};
 }
