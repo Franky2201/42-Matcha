@@ -135,8 +135,8 @@ export function SocialDashboard() {
 					type="button"
 					onClick={() => setMainTab('views')}
 					className={`cursor-pointer rounded-xl px-4 py-3 text-base font-semibold transition ${mainTab === 'views'
-							? 'bg-primary text-white shadow-xs'
-							: 'text-neutral-700 hover:bg-white/60'
+						? 'bg-primary text-white shadow-xs'
+						: 'text-neutral-700 hover:bg-white/60'
 						}`}
 				>
 					Vues du profil
@@ -145,8 +145,8 @@ export function SocialDashboard() {
 					type="button"
 					onClick={() => setMainTab('likes')}
 					className={`cursor-pointer rounded-xl px-4 py-3 text-base font-semibold transition ${mainTab === 'likes'
-							? 'bg-primary text-white shadow-xs'
-							: 'text-neutral-700 hover:bg-white/60'
+						? 'bg-primary text-white shadow-xs'
+						: 'text-neutral-700 hover:bg-white/60'
 						}`}
 				>
 					Likes & Connexions
@@ -164,8 +164,8 @@ export function SocialDashboard() {
 							type="button"
 							onClick={() => setViewsTab('visitors')}
 							className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition ${viewsTab === 'visitors'
-									? 'bg-neutral-900 text-white'
-									: 'bg-white text-neutral-700 border border-neutral-200'
+								? 'bg-neutral-900 text-white'
+								: 'bg-white text-neutral-700 border border-neutral-200'
 								}`}
 						>
 							Visiteurs ({visitors.length})
@@ -174,8 +174,8 @@ export function SocialDashboard() {
 							type="button"
 							onClick={() => setViewsTab('history')}
 							className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition ${viewsTab === 'history'
-									? 'bg-neutral-900 text-white'
-									: 'bg-white text-neutral-700 border border-neutral-200'
+								? 'bg-neutral-900 text-white'
+								: 'bg-white text-neutral-700 border border-neutral-200'
 								}`}
 						>
 							Mes visites ({visitHistory.length})
@@ -201,8 +201,8 @@ export function SocialDashboard() {
 							type="button"
 							onClick={() => setLikesTab('connections')}
 							className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition ${likesTab === 'connections'
-									? 'bg-neutral-900 text-white'
-									: 'bg-white text-neutral-700 border border-neutral-200'
+								? 'bg-neutral-900 text-white'
+								: 'bg-white text-neutral-700 border border-neutral-200'
 								}`}
 						>
 							Connectés ({connections.length})
@@ -211,8 +211,8 @@ export function SocialDashboard() {
 							type="button"
 							onClick={() => setLikesTab('likers')}
 							className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition ${likesTab === 'likers'
-									? 'bg-neutral-900 text-white'
-									: 'bg-white text-neutral-700 border border-neutral-200'
+								? 'bg-neutral-900 text-white'
+								: 'bg-white text-neutral-700 border border-neutral-200'
 								}`}
 						>
 							Reçus ({likers.length})
@@ -221,8 +221,8 @@ export function SocialDashboard() {
 							type="button"
 							onClick={() => setLikesTab('likes')}
 							className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition ${likesTab === 'likes'
-									? 'bg-neutral-900 text-white'
-									: 'bg-white text-neutral-700 border border-neutral-200'
+								? 'bg-neutral-900 text-white'
+								: 'bg-white text-neutral-700 border border-neutral-200'
 								}`}
 						>
 							Donnés ({likes.length})
@@ -231,8 +231,8 @@ export function SocialDashboard() {
 							type="button"
 							onClick={() => setLikesTab('blocked')}
 							className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition ${likesTab === 'blocked'
-									? 'bg-neutral-900 text-white'
-									: 'bg-white text-neutral-700 border border-neutral-200'
+								? 'bg-neutral-900 text-white'
+								: 'bg-white text-neutral-700 border border-neutral-200'
 								}`}
 						>
 							Bloqués ({blocked.length})
