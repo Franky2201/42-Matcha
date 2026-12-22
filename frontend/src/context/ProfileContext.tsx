@@ -27,7 +27,7 @@ export interface ProfileContextType {
 	isSubmitting: boolean;
 	updateField: <K extends keyof ProfileData>(field: K, value: ProfileData[K]) => void;
 	clearLocationFields: () => void;
-	submitForm: (e: React.FormEvent) => Promise<void>;
+	submitForm: (e: React.SubmitEvent) => Promise<void>;
 }
 
 export const ProfileContext = createContext<ProfileContextType | undefined>(undefined);
@@ -130,7 +130,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 		return Object.keys(newErrors).length === 0;
 	};
 
-	const submitForm = async (e: React.FormEvent) => {
+	const submitForm = async (e: React.SubmitEvent) => {
 		e.preventDefault();
 		setSuccessMessage('');
 		if (!validate()) return;

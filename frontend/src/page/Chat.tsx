@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import type { ChatMessage, ConversationSummary } from '@matcha/shared';
 import { ArrowLeft, MessageCircle, Send, Sparkles } from 'lucide-react';
@@ -177,7 +177,7 @@ export default function ChatPage() {
 	if (!isAuthenticated) return <Navigate to="/login" replace />;
 	if (!user) return null;
 
-	const handleSend = async (e: FormEvent<HTMLFormElement>) => {
+	const handleSend = async (e: SubmitEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		if (!activeUserId || !messageInput.trim()) return;
 		setSendError('');
