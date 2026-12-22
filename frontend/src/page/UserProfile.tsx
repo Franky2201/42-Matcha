@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type SubmitEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import type { PublicSocialProfile } from '@matcha/shared';
 import { ArrowLeft, Ban, Flag, Heart, HeartOff, MessageCircle } from 'lucide-react';
@@ -179,7 +179,7 @@ export default function UserProfilePage() {
 		}
 	};
 
-	const handleReportSubmit = async (e: FormEvent<HTMLFormElement>) => {
+	const handleReportSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		setFeedback(null);
 		setReporting(true);

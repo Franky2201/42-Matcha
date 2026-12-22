@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { Check, LocateFixed, MapPin } from 'lucide-react';
 import { useLocationManager } from '../../hooks/useLocationManager';
 import { PrimaryButton, SecondaryButton } from '../ui/Button';
@@ -15,7 +15,7 @@ export function LocationRequiredGate({ initialConsent = false }: LocationRequire
 	const { isBusy, locationError, clearFeedback, locateByGPS, locateByCity } =
 		useLocationManager();
 
-	const handleManualSubmit = async (e: FormEvent<HTMLFormElement>) => {
+	const handleManualSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
 		e.preventDefault();
 		await locateByCity(cityInput, consent);
 	};
@@ -41,11 +41,10 @@ export function LocationRequiredGate({ initialConsent = false }: LocationRequire
 
 				<div className="space-y-6">
 					<label
-						className={`flex cursor-pointer items-start gap-3.5 rounded-2xl border p-4 transition-all duration-200 ${
-							consent
+						className={`flex cursor-pointer items-start gap-3.5 rounded-2xl border p-4 transition-all duration-200 ${consent
 								? 'border-primary/40 bg-primary/[0.03]'
 								: 'border-neutral-200 bg-neutral-50/40 hover:border-neutral-300'
-						}`}
+							}`}
 					>
 						<span className="relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center">
 							<input
@@ -58,11 +57,10 @@ export function LocationRequiredGate({ initialConsent = false }: LocationRequire
 								className="peer sr-only"
 							/>
 							<span
-								className={`flex h-5 w-5 items-center justify-center rounded-md border transition-all ${
-									consent
+								className={`flex h-5 w-5 items-center justify-center rounded-md border transition-all ${consent
 										? 'border-primary bg-primary text-white'
 										: 'border-neutral-300 bg-white peer-focus-visible:ring-2 peer-focus-visible:ring-primary/30'
-								}`}
+									}`}
 							>
 								{consent && <Check className="h-3.5 w-3.5 stroke-[3]" />}
 							</span>
