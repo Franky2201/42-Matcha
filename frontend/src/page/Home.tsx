@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import type { ExploreProfile } from '@matcha/shared';
 import { useAuth } from '../hooks/useAuth';
@@ -35,44 +35,47 @@ function HomeContent() {
 		user?.longitude !== null &&
 		user?.longitude !== undefined;
 
-	const loadExplore = useCallback(async () => {
+	useEffect(() => {
 		if (!isAuthenticated || !user || !hasLocation) return;
 
-		setLoading(true);
-		setError(null);
-		try {
-			const response = await fetchExploreProfilesApi({
-				limit: ITEMS_PER_PAGE,
-				offset: (currentPage - 1) * ITEMS_PER_PAGE,
-				ageMin: filters.ageMin !== '' ? Number(filters.ageMin) : null,
-				ageMax: filters.ageMax !== '' ? Number(filters.ageMax) : null,
-				fameMin: filters.fameMin !== '' ? Number(filters.fameMin) : null,
-				fameMax: filters.fameMax !== '' ? Number(filters.fameMax) : null,
-				distanceMax: filters.distanceMax !== '' ? Number(filters.distanceMax) : null,
-				tags: filters.tags.length > 0 ? filters.tags : null,
-				commonTagsMin: filters.commonTagsMin !== '' ? Number(filters.commonTagsMin) : null,
-				searchLat: filters.searchLat,
-				searchLng: filters.searchLng,
-				searchCity: filters.searchCity || null,
-				sortBy: filters.sortBy,
-				sortOrder: filters.sortOrder,
-			});
-			setExploreProfiles(response.profiles);
-			setTotalCount(response.totalCount);
-		} catch (err) {
-			if (err instanceof ApiClientError) {
-				setError(err.message);
-			} else {
-				setError('Erreur lors du chargement des profils.');
-			}
-		} finally {
-			setLoading(false);
-		}
-	}, [isAuthenticated, user, hasLocation, currentPage, filters]);
+		let active = true;
 
-	useEffect(() => {
-		loadExplore();
-	}, [loadExplore]);
+		async function run() {
+			setLoading(true);
+			setError(null);
+			try {
+				const response = await fetchExploreProfilesApi({
+					limit: ITEMS_PER_PAGE,
+					offset: (currentPage - 1) * ITEMS_PER_PAGE,
+					ageMin: filters.ageMin !== '' ? Number(filters.ageMin) : null,
+					ageMax: filters.ageMax !== '' ? Number(filters.ageMax) : null,
+					fameMin: filters.fameMin !== '' ? Number(filters.fameMin) : null,
+					fameMax: filters.fameMax !== '' ? Number(filters.fameMax) : null,
+					distanceMax: filters.distanceMax !== '' ? Number(filters.distanceMax) : null,
+					tags: filters.tags.length > 0 ? filters.tags : null,
+					commonTagsMin: filters.commonTagsMin !== '' ? Number(filters.commonTagsMin) : null,
+					searchLat: filters.searchLat,
+					searchLng: filters.searchLng,
+					searchCity: filters.searchCity || null,
+					sortBy: filters.sortBy,
+					sortOrder: filters.sortOrder,
+				});
+				if (!active) return;
+				setExploreProfiles(response.profiles);
+				setTotalCount(response.totalCount);
+			} catch (err) {
+				if (!active) return;
+				setError(err instanceof ApiClientError ? err.message : 'Erreur lors du chargement des profils.');
+			} finally {
+				if (active) setLoading(false);
+			}
+		}
+
+		void run();
+		return () => {
+			active = false;
+		};
+	}, [isAuthenticated, user, hasLocation, currentPage, filters]);
 
 	const handleAcceptGdpr = async () => {
 		setAcceptingGdpr(true);

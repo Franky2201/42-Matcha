@@ -113,8 +113,33 @@ export function SocialDashboard() {
 	}, []);
 
 	useEffect(() => {
-		void loadDashboard();
-	}, [loadDashboard]);
+		let active = true;
+
+		async function run() {
+			try {
+				const result = await fetchSocialDashboardApi();
+				if (active) setData(result);
+			} catch {
+				if (active) {
+					setData({
+						visitors: [],
+						visitHistory: [],
+						connections: [],
+						likers: [],
+						likes: [],
+						blockedUsers: [],
+					});
+				}
+			} finally {
+				if (active) setLoading(false);
+			}
+		}
+
+		void run();
+		return () => {
+			active = false;
+		};
+	}, []);
 
 	const handleUnblock = async (userId: number) => {
 		await unblockUserApi(userId);

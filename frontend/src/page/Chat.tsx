@@ -73,8 +73,8 @@ function ConversationItem({
 
 				<p
 					className={`mt-0.5 truncate text-sm ${isNewMatch
-							? 'font-semibold text-primary'
-							: 'font-normal text-neutral-500'
+						? 'font-semibold text-primary'
+						: 'font-normal text-neutral-500'
 						}`}
 				>
 					{conv.lastMessage || 'Nouveau match'}
@@ -129,25 +129,29 @@ export default function ChatPage() {
 		(!targetParamId && conversations.length > 0 ? conversations[0] : null);
 	const activeUserId = activeConv?.userId ?? null;
 
-	const loadMessages = useCallback(async () => {
-		if (!isAuthenticated || !activeUserId) {
-			setMessages([]);
-			return;
-		}
-		try {
-			const data = await fetchChatMessagesApi(activeUserId);
-			setMessages(data);
-		} catch {
-			setMessages([]);
-		}
-	}, [isAuthenticated, activeUserId]);
-
 	useEffect(() => {
-		loadMessages();
-		if (!activeUserId) return;
-		const interval = setInterval(loadMessages, 2500);
-		return () => clearInterval(interval);
-	}, [loadMessages, activeUserId]);
+		if (!isAuthenticated || !activeUserId) return;
+
+		const userId = activeUserId;
+		let active = true;
+
+		async function run() {
+			try {
+				const data = await fetchChatMessagesApi(userId);
+				if (active) setMessages(data);
+			} catch {
+				if (active) setMessages([]);
+			}
+		}
+
+		void run();
+		const interval = setInterval(() => void run(), 2500);
+
+		return () => {
+			active = false;
+			clearInterval(interval);
+		};
+	}, [isAuthenticated, activeUserId]);
 
 	const hasUnreadFromActive =
 		(activeConv?.unreadCount || 0) > 0 ||
@@ -306,8 +310,8 @@ export default function ChatPage() {
 											<p className="flex items-center gap-1.5 text-sm font-medium text-neutral-500">
 												<span
 													className={`h-2 w-2 rounded-full ${activeConv.isOnline
-															? 'bg-emerald-500'
-															: 'bg-neutral-300'
+														? 'bg-emerald-500'
+														: 'bg-neutral-300'
 														}`}
 												/>
 												{activeConv.isOnline ? 'En ligne' : 'Hors ligne'}
@@ -339,8 +343,8 @@ export default function ChatPage() {
 												<div
 													key={msg.id}
 													className={`flex max-w-[80%] flex-col rounded-2xl px-5 py-3 text-base leading-relaxed shadow-xs ${isMine
-															? 'self-end bg-primary text-white'
-															: 'self-start border border-neutral-200 bg-white text-neutral-900'
+														? 'self-end bg-primary text-white'
+														: 'self-start border border-neutral-200 bg-white text-neutral-900'
 														}`}
 												>
 													<p
@@ -351,8 +355,8 @@ export default function ChatPage() {
 													</p>
 													<span
 														className={`mt-1 self-end text-xs ${isMine
-																? 'text-white/80'
-																: 'text-neutral-400'
+															? 'text-white/80'
+															: 'text-neutral-400'
 															}`}
 													>
 														{timeLabel}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import type { PublicSocialProfile } from '@matcha/shared';
 import { ArrowLeft, Ban, Flag, Heart, HeartOff, MessageCircle } from 'lucide-react';
@@ -65,31 +65,31 @@ export default function UserProfilePage() {
 
 	const targetId = Number(id);
 
-	const loadProfile = useCallback(async () => {
-		if (!isAuthenticated || !user || !Number.isInteger(targetId) || targetId <= 0) {
-			setLoading(false);
-			return;
-		}
-
-		setLoading(true);
-		setError(null);
-		try {
-			const data = await fetchSocialUserProfileApi(targetId, true);
-			setProfile(data);
-		} catch (err) {
-			if (err instanceof ApiClientError) {
-				setError(err.message);
-			} else {
-				setError('Profil introuvable.');
-			}
-		} finally {
-			setLoading(false);
-		}
-	}, [isAuthenticated, user, targetId]);
-
 	useEffect(() => {
-		loadProfile();
-	}, [loadProfile]);
+		if (!isAuthenticated || !user || !Number.isInteger(targetId) || targetId <= 0) return;
+
+		let active = true;
+
+		async function run() {
+			setLoading(true);
+			setError(null);
+			try {
+				const data = await fetchSocialUserProfileApi(targetId, true);
+				if (active) setProfile(data);
+			} catch (err) {
+				if (active) {
+					setError(err instanceof ApiClientError ? err.message : 'Profil introuvable.');
+				}
+			} finally {
+				if (active) setLoading(false);
+			}
+		}
+
+		void run();
+		return () => {
+			active = false;
+		};
+	}, [isAuthenticated, user, targetId]);
 
 	if (isLoading) return null;
 	if (!isAuthenticated) return <Navigate to="/login" replace />;
@@ -237,8 +237,8 @@ export default function UserProfilePage() {
 							<div
 								role="status"
 								className={`rounded-2xl p-4 text-sm font-semibold ${feedback.type === 'success'
-										? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
-										: 'border border-red-200 bg-red-50 text-red-700'
+									? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+									: 'border border-red-200 bg-red-50 text-red-700'
 									}`}
 							>
 								{feedback.text}
@@ -294,8 +294,8 @@ export default function UserProfilePage() {
 									<div className="absolute top-4 right-4 left-4 flex items-center justify-between">
 										<span
 											className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold backdrop-blur-md ${profile.isOnline
-													? 'bg-emerald-500/90 text-white'
-													: 'bg-black/60 text-neutral-200'
+												? 'bg-emerald-500/90 text-white'
+												: 'bg-black/60 text-neutral-200'
 												}`}
 										>
 											<span
@@ -318,8 +318,8 @@ export default function UserProfilePage() {
 												type="button"
 												onClick={() => setSelectedPhotoIdx(idx)}
 												className={`aspect-square cursor-pointer overflow-hidden rounded-xl border-2 transition ${selectedPhotoIdx === idx
-														? 'border-primary shadow-sm'
-														: 'border-neutral-200 opacity-75 hover:opacity-100'
+													? 'border-primary shadow-sm'
+													: 'border-neutral-200 opacity-75 hover:opacity-100'
 													}`}
 											>
 												<img
@@ -452,8 +452,8 @@ export default function UserProfilePage() {
 														<span
 															key={tag}
 															className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${isCommon
-																	? 'bg-primary text-white'
-																	: 'border border-neutral-200 bg-neutral-50 text-neutral-700'
+																? 'bg-primary text-white'
+																: 'border border-neutral-200 bg-neutral-50 text-neutral-700'
 																}`}
 														>
 															#{tag}
