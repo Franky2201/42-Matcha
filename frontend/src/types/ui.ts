@@ -1,3 +1,5 @@
+import type { UserProfile } from '@matcha/shared';
+
 export interface GridProfile {
 	id: string;
 	firstname: string;
@@ -14,22 +16,8 @@ export interface GridProfile {
 	longitude?: number | null;
 }
 
-export interface CurrentUser {
-	username: string;
-	email: string;
+export interface CurrentUser extends UserProfile {
 	rating: number;
 	avatarUrl: string;
-	firstname: string;
-	lastname: string;
-	age: number;
-	gender: string;
-	preference: string;
-	biography: string;
-	tags: string[];
-	photos: string[];
-	latitude?: number | null;
-	longitude?: number | null;
-	city?: string | null;
-	gdprConsent: boolean;
 	locationConsent: boolean;
 }

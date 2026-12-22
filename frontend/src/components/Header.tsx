@@ -6,7 +6,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useRealtime } from '../context/RealtimeContext';
 import { getImageUrl } from '../utils/getImage';
 
-function getNotificationHref(type: string, actorId: string): string {
+function getNotificationHref(type: string, actorId: number): string {
 	if (type === 'complete_profile') return '/profile?tab=edit';
 	if (type === 'message') return `/chat/${actorId}`;
 	return `/profile/${actorId}`;
@@ -30,7 +30,7 @@ export function Header() {
 		setNotifOpen((prev) => !prev);
 	};
 
-	const handleNotificationClick = async (id: string, isRead: boolean) => {
+	const handleNotificationClick = async (id: number, isRead: boolean) => {
 		setNotifOpen(false);
 		if (!isRead) {
 			await markNotificationRead(id);
@@ -41,7 +41,7 @@ export function Header() {
 		<header className="sticky top-0 z-50 w-full border-b border-olive-200 bg-olive-100 px-4 py-3 backdrop-blur-xl md:px-8">
 			<div className="mx-auto flex max-w-6xl items-center justify-between">
 				<Link to="/" className="text-2xl font-bold tracking-tighter text-neutral-900">
-					Matcha<span className="text-primary">.</span>
+					Matcha
 				</Link>
 
 				<nav className="flex items-center gap-3 sm:gap-4">
@@ -114,13 +114,6 @@ export function Header() {
 												Tout lire
 											</button>
 										)}
-										<button
-											type="button"
-											onClick={() => setNotifOpen(false)}
-											className="cursor-pointer text-xs font-semibold text-neutral-400 hover:text-neutral-700"
-										>
-											Fermer
-										</button>
 									</div>
 								</div>
 								{notifications.length === 0 ? (
@@ -134,9 +127,8 @@ export function Header() {
 												key={n.id}
 												to={getNotificationHref(n.type, n.actorId)}
 												onClick={() => void handleNotificationClick(n.id, n.isRead)}
-												className={`flex items-center gap-2.5 rounded-xl p-2 text-xs transition hover:bg-neutral-100 ${
-													!n.isRead ? 'bg-primary/10' : ''
-												}`}
+												className={`flex items-center gap-2.5 rounded-xl p-2 text-xs transition hover:bg-neutral-100 ${!n.isRead ? 'bg-primary/10' : ''
+													}`}
 											>
 												{n.type === 'complete_profile' ? (
 													<div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">

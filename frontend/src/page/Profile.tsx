@@ -10,10 +10,11 @@ import { useUser } from '../context/UserContext';
 import { useAuth } from '../hooks/useAuth';
 
 export default function ProfilePage() {
-	const { isAuthenticated, logout } = useAuth();
+	const { isAuthenticated, isLoading, logout } = useAuth();
 	const { user } = useUser();
 	const [searchParams, setSearchParams] = useSearchParams();
 
+	if (isLoading) return null;
 	if (!isAuthenticated) return <Navigate to="/login" replace />;
 	if (!user) return null;
 

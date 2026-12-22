@@ -3,12 +3,12 @@ import { RealtimeProvider } from "../context/RealtimeContext";
 
 export default function RootWrapper() {
     return (
-        <RealtimeProvider>
-            <div className="min-h-screen bg-slate-900 text-white flex flex-col">
-                <main className="flex-1">
+        <div className="min-h-screen bg-slate-900 text-white flex flex-col">
+            <main className="flex-1">
+                <RealtimeProvider>
                     <Outlet />
-                </main>
-            </div>
-        </RealtimeProvider>
+                </RealtimeProvider>
+            </main>
+        </div>
     );
 }

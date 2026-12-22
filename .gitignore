@@ -20,19 +20,6 @@ data/
 .env.local
 apps/backend/uploads/
 
-# Python files
-__pycache__/
-**/__pycache__/
-*.py[cod]
-*$py.class
-.venv/
-venv/
-ENV/
-
-# Shared types schema
-schema.graphql
-
-
 # IDE & OS files
 .DS_Store
 Thumbs.db
@@ -55,16 +42,6 @@ lerna-debug.log*
 coverage/
 **/coverage/
 .nyc_output/
-
-# Temp/Cache
-.cache/
-.eslintcache
-.parcel-cache
-.stylelintcache
-.pytest_cache/
-**/.pytest_cache/
-.ruff_cache/
-**/.ruff_cache/
 
 # AI tools
 .antigravitycli/

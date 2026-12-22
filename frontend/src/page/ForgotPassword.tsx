@@ -1,31 +1,35 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation } from '@apollo/client/react';
-import { FORGOT_PASSWORD_MUTATION } from '../services/user';
+import { ApiClientError } from '../services/api';
+import { forgotPasswordApi } from '../services/auth';
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const [forgotPasswordMutation, { loading }] = useMutation(FORGOT_PASSWORD_MUTATION);
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setMessage('');
     setError('');
+    setLoading(true);
 
     try {
-      const { data } = await forgotPasswordMutation({
-        variables: { email }
-      });
-
-      if (data?.requestPasswordReset) {
-        setMessage(data.requestPasswordReset);
-        setEmail('');
+      const data = await forgotPasswordApi({ email });
+      setMessage(
+        data?.message ||
+        'Si un compte correspond à cet email, un lien de réinitialisation a été envoyé.'
+      );
+      setEmail('');
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(err.message);
+      } else {
+        setError('Une erreur inattendue est survenue.');
       }
-    } catch {
-      setError('Une erreur inattendue est survenue.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -77,7 +81,7 @@ export default function ForgotPassword() {
               </div>
             </div>
 
-            <Link to="/login" className="mx-auto mt-6 flex justify-center text-center font-medium text-neutral-600 hover:text-neutral-800 leading-tight duration-200">
+            <Link to="/login" className="mx-auto mt-6 flex justify-center text-center font-medium text-neutral-600 leading-tight duration-200 hover:text-neutral-800">
               Retour à la connexion
             </Link>
           </form>

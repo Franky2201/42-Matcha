@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { useMutation } from '@apollo/client/react';
-import { VERIFY_EMAIL_MUTATION } from '../services/user';
+import { ApiClientError } from '../services/api';
+import { verifyEmailApi } from '../services/auth';
 
 export default function VerifyEmail() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(Boolean(token));
   const hasRun = useRef(false);
-
-  const [verifyEmailMutation, { loading }] = useMutation(VERIFY_EMAIL_MUTATION);
 
   useEffect(() => {
     if (!token || hasRun.current) return;
@@ -17,15 +16,21 @@ export default function VerifyEmail() {
 
     const verify = async () => {
       try {
-        const { data } = await verifyEmailMutation({ variables: { token } });
-        setMessage(data?.verifyEmail || 'Erreur inconnue.');
-      } catch {
-        setMessage('Une erreur inattendue est survenue.');
+        const data = await verifyEmailApi({ token });
+        setMessage(data?.message || 'Votre compte a été vérifié avec succès.');
+      } catch (err) {
+        if (err instanceof ApiClientError) {
+          setMessage(err.message);
+        } else {
+          setMessage('Une erreur inattendue est survenue.');
+        }
+      } finally {
+        setLoading(false);
       }
     };
 
     verify();
-  }, [token, verifyEmailMutation]);
+  }, [token]);
 
   return (
     <section className="relative flex min-h-screen w-full items-center justify-center bg-[url('https://images.pexels.com/photos/14208568/pexels-photo-14208568.jpeg')] bg-cover bg-center p-4">
