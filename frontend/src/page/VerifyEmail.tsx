@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { AuthLayout } from '../components/auth/AuthLayout';
+import { PrimaryButton } from '../components/ui/Button';
 import { ApiClientError } from '../services/api';
 import { verifyEmailApi } from '../services/auth';
 
@@ -7,6 +9,7 @@ export default function VerifyEmail() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const [message, setMessage] = useState('');
+  const [isSuccess, setIsSuccess] = useState(false);
   const [loading, setLoading] = useState(Boolean(token));
   const hasRun = useRef(false);
 
@@ -18,50 +21,61 @@ export default function VerifyEmail() {
       try {
         const data = await verifyEmailApi({ token });
         setMessage(data?.message || 'Votre compte a été vérifié avec succès.');
+        setIsSuccess(true);
       } catch (err) {
         if (err instanceof ApiClientError) {
           setMessage(err.message);
         } else {
           setMessage('Une erreur inattendue est survenue.');
         }
+        setIsSuccess(false);
       } finally {
         setLoading(false);
       }
     };
 
-    verify();
+    void verify();
   }, [token]);
 
   return (
-    <section className="relative flex min-h-screen w-full items-center justify-center bg-[url('https://images.pexels.com/photos/14208568/pexels-photo-14208568.jpeg')] bg-cover bg-center p-4">
-      <div className="relative z-10 flex w-full max-w-md flex-col rounded-3xl border border-white/50 bg-white/60 px-6 py-12 backdrop-blur-2xl sm:px-10">
-        <div className="mx-auto w-full text-center">
-          <h1 className="mb-8">
-            Vérification du compte
-          </h1>
-
-          {!token ? (
-            <p className="mb-8 font-medium text-base text-red-600">
-              Aucun jeton de vérification fourni dans l'URL.
-            </p>
-          ) : loading ? (
-            <p className="mb-8 text-base">
-              Vérification en cours, veuillez patienter...
-            </p>
-          ) : (
-            <p className="mb-8 text-base">
-              {message}
-            </p>
-          )}
-
-          <Link
-            to="/login"
-            className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-xl bg-primary px-5 py-3 font-medium text-white duration-200 hover:bg-primary-hover focus:ring-2 focus:ring-black focus:ring-offset-2"
+    <AuthLayout
+      title="Vérification du compte"
+      subtitle="Validation de votre adresse email."
+    >
+      <div className="space-y-6">
+        {!token ? (
+          <div
+            role="alert"
+            className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-center text-sm font-medium text-red-600"
           >
+            Aucun jeton de vérification fourni dans l&apos;URL.
+          </div>
+        ) : loading ? (
+          <div
+            role="status"
+            className="rounded-2xl border border-neutral-200 bg-white/80 px-4 py-4 text-center text-sm font-medium text-neutral-600"
+          >
+            Vérification en cours, veuillez patienter...
+          </div>
+        ) : (
+          <div
+            role={isSuccess ? 'status' : 'alert'}
+            className={
+              isSuccess
+                ? 'rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-700'
+                : 'rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-center text-sm font-medium text-red-600'
+            }
+          >
+            {message}
+          </div>
+        )}
+
+        <Link to="/login" className="block w-full">
+          <PrimaryButton type="button" fullWidth>
             Aller à la connexion
-          </Link>
-        </div>
+          </PrimaryButton>
+        </Link>
       </div>
-    </section>
+    </AuthLayout>
   );
 }
